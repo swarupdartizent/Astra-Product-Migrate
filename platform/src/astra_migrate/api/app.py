@@ -22,6 +22,7 @@ from astra_migrate.api.routes import (
     discovery,
     gates,
     jobs,
+    learning,
     loads,
     models,
     ontology,
@@ -76,7 +77,7 @@ def create_app() -> FastAPI:
     for r in (core.router, tenants.router, access.router, secrets_audit_obs.router, packs.router, projects.router,
               jobs.router, models.router, agents.router, runtime.router, adapters.router, targets.router,
               ontology.router, discovery.router, upgrade.router, planning.router, review.router,
-              design.router, loads.router, gates.router, agentification.router,
+              design.router, loads.router, gates.router, agentification.router, learning.router,
               programmes.router, releases.router):
         app.include_router(r, prefix=API_PREFIX)
 

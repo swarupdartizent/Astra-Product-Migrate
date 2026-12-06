@@ -200,6 +200,11 @@ def run_agent(ctx: JobContext) -> dict[str, Any]:
         manifest = registry.manifest_of(v)
         actor = agent_actor(s, run.agent_name, run.agent_version)
         depth = _depth(s, run)
+        from astra_migrate.learning import skills as project_skills  # local import: learning reads review items
+
+        approved = project_skills.for_run(s, p.id, run.agent_name)
+        skill_text, used_skills = project_skills.section(approved), project_skills.used(approved)
+        run.skills = used_skills
         run.status, run.started_at = "running", datetime.now(UTC)
         tenant, project = t, p
     content = read_content(tenant, run_id)
@@ -223,7 +228,10 @@ def run_agent(ctx: JobContext) -> dict[str, Any]:
         def on_flag(u: Untrusted, r: ScreeningResult) -> None:
             record_flag(tenant, project.id, run_id, actor, u, r)
 
-        outcome = run_loop(manifest, env, content["objective"] or "", [], call_ctx, sink, on_flag=on_flag)
+        if skill_text:
+            sink("skills", {"skills": [k["title"] for k in used_skills]})
+        outcome = run_loop(manifest, env, content["objective"] or "", [], call_ctx, sink, on_flag=on_flag,
+                           skills=skill_text)
     write_content(tenant, run_id, output=outcome.final_text)
     with session_scope() as s:
         r = s.get(AgentRun, run_id)

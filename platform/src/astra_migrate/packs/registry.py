@@ -154,6 +154,15 @@ def run_tests(session: Session, pack: Pack) -> dict[str, Any]:
 
     checks.extend(_ontology_checks(session, m))
 
+    if m.type == PackType.DOMAIN:
+        earlier = [p for p in session.scalars(select(Pack).where(Pack.name == m.name, Pack.status == "published"))
+                   if p.version_sort < pack.version_sort]
+        if earlier:
+            golden = any(t.kind == "golden_dataset" for t in m.tests)
+            checks.append(Check("A new version of a domain pack declares a golden dataset test", golden,
+                                "OK" if golden else "Add a golden_dataset test: earlier versions are published and "
+                                "projects use them, so a change must be shown not to break a golden run."))
+
     controls = {c.id: c for c in m.adds.controls}
     settings = {s.key: s for s in m.adds.settings}
     for t in m.tests:

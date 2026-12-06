@@ -80,8 +80,10 @@ def first_message(objective: str, inputs: list[Untrusted]) -> str:
     return "\n\n".join(parts)
 
 
-def system_prompt(manifest: AgentManifest) -> str:
-    return f"{DATA_POLICY}\n\nYour role: {manifest.title}.\n\n{manifest.instructions.strip()}"
+def system_prompt(manifest: AgentManifest, skills: str = "") -> str:
+    """The agent's instructions, then any approved project skills. Skills only add advice: guardrails, tools and
+    limits come from the manifest alone."""
+    return f"{DATA_POLICY}\n\nYour role: {manifest.title}.\n\n{manifest.instructions.strip()}{skills}"
 
 
 def _digest(obj: Any) -> str:
@@ -141,7 +143,7 @@ def dispatch(manifest: AgentManifest, env: ToolEnv, call: ToolCall, emit: EventS
 
 def run_loop(manifest: AgentManifest, env: ToolEnv, objective: str, inputs: list[Untrusted],
              ctx: gateway.CallContext, emit: EventSink,
-             on_flag: Callable[[Untrusted, ScreeningResult], None] | None = None) -> RunOutcome:
+             on_flag: Callable[[Untrusted, ScreeningResult], None] | None = None, skills: str = "") -> RunOutcome:
     out = RunOutcome(status="failed", detail=None, final_text="")
     for u in inputs:
         res = screen(u.text)
@@ -153,7 +155,7 @@ def run_loop(manifest: AgentManifest, env: ToolEnv, objective: str, inputs: list
                 on_flag(u, res)
 
     messages = [Message("user", [TextPart(first_message(objective, inputs))])]
-    system = system_prompt(manifest)
+    system = system_prompt(manifest, skills)
     tools = tool_defs(manifest)
     g = manifest.guardrails
     emit("model_request", {"system_digest": _digest(system), "first_message": messages[0].parts[0].text,  # type: ignore[union-attr]

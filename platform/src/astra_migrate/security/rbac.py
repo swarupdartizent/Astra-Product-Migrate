@@ -56,6 +56,9 @@ class P(StrEnum):
     WORKER_APPROVE = "worker:approve"
     WORKER_TEST = "worker:test"
     WORKER_OPERATE = "worker:operate"
+    SKILL_APPROVE = "skill:approve"
+    ONTOLOGY_CURATE = "ontology:curate"
+    MEMORY_CURATE = "memory:curate"
 
 
 @dataclass(frozen=True)
@@ -83,7 +86,8 @@ ROLES: dict[str, RoleDef] = {r.key: r for r in [
     _r("pack_developer", "Pack developer", "Builds adapters and packs.",
        {P.TENANT_READ, P.PACK_PUBLISH, P.TRAP_CURATE, P.BASELINE_MANAGE, P.GOLDEN_RUN}, {"platform"}),
     _r("ontology_curator", "Ontology and pack curator", "Maintains the ontology, domain packs and shared skills.",
-       {P.TENANT_READ, P.PACK_PUBLISH, P.TEMPLATE_MANAGE, P.TRAP_CURATE, P.GOLDEN_RUN}, {"platform"}),
+       {P.TENANT_READ, P.PACK_PUBLISH, P.TEMPLATE_MANAGE, P.TRAP_CURATE, P.GOLDEN_RUN, P.ONTOLOGY_CURATE,
+        P.MEMORY_CURATE}, {"platform"}),
     _r("compliance_curator", "Compliance curator", "Maintains compliance packs and control rules.",
        {P.TENANT_READ, P.AUDIT_READ, P.PACK_PUBLISH, P.PACK_REVIEW, P.DECIDE_CONFLICT, P.APPROVE_LOOSENING,
         P.REVIEW_RESOLVE, P.GOLDEN_RUN},
@@ -100,9 +104,9 @@ ROLES: dict[str, RoleDef] = {r.key: r for r in [
        {P.TENANT_READ, P.ACCESS_READ, P.SECRETS_READ, P.SECRETS_MANAGE, P.AUDIT_READ, P.OBSERVABILITY_READ,
         P.PROJECT_CREATE, P.BLUEPRINT_EDIT, P.BLUEPRINT_APPROVE, P.DECIDE_CONFLICT, P.AGENT_RUN, P.AGENT_PIN,
         P.REVIEW_RESOLVE, P.STAGE_MANAGE, P.SOURCE_MANAGE, P.TARGET_LOAD, P.PRESALES, P.PLAN_APPROVE,
-        P.WORKER_DESIGN, P.WORKER_APPROVE, P.WORKER_TEST, P.WORKER_OPERATE}),
+        P.WORKER_DESIGN, P.WORKER_APPROVE, P.WORKER_TEST, P.WORKER_OPERATE, P.SKILL_APPROVE}),
     _r("data_sme", "Data subject expert", "Reviews data, mappings, code lists and data quality.",
-       {P.TENANT_READ, P.REVIEW_RESOLVE, P.SOURCE_MANAGE}),
+       {P.TENANT_READ, P.REVIEW_RESOLVE, P.SOURCE_MANAGE, P.SKILL_APPROVE}),
     _r("solution_architect", "Solution architect", "Owns target design, customizations, integrations and gaps.",
        {P.TENANT_READ, P.SECRETS_READ, P.BLUEPRINT_EDIT, P.REVIEW_RESOLVE, P.SOURCE_MANAGE, P.TRAP_CURATE,
         P.BASELINE_MANAGE, P.WORKER_DESIGN}),

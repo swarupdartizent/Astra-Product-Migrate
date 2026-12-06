@@ -324,8 +324,9 @@
       ],
       "release": "R2",
       "spec": "Blueprint Assistant",
-      "status": "todo",
-      "increment": "I16"
+      "status": "done",
+      "increment": "I16",
+      "note": "Questions from published packs, suggestions with reasons (requires closure, standards), draft checked by blueprint validation, nothing saved."
     },
     {
       "id": "E03.F2.S1",
@@ -688,8 +689,9 @@
       ],
       "release": "R2",
       "spec": "Learning",
-      "status": "todo",
-      "increment": "I16"
+      "status": "done",
+      "increment": "I16",
+      "note": "Anonymised graph evidence; names refused in label and definition; curators see no customer; release needs a newer published version, and new domain pack versions need a golden dataset test."
     },
     {
       "id": "E06.F4.S1",
@@ -2058,8 +2060,9 @@
       ],
       "release": "R2",
       "spec": "Learning",
-      "status": "todo",
-      "increment": "I16"
+      "status": "done",
+      "increment": "I16",
+      "note": "Contract record per tenant (latest applies, off by default); scrubbed batches with a reproducible sample a curator checks; promotion and shared patterns guarded in the database."
     },
     {
       "id": "E21.F2.S1",
@@ -2074,8 +2077,9 @@
       ],
       "release": "R2",
       "spec": "Skill library",
-      "status": "todo",
-      "increment": "I16"
+      "status": "done",
+      "increment": "I16",
+      "note": "Drafted from 3+ identical corrections or refused tool requests; text that changes rules is refused; approved skills are appended to instructions and recorded per run."
     },
     {
       "id": "E21.F3.S1",
@@ -2090,8 +2094,9 @@
       ],
       "release": "R2",
       "spec": "Decision model",
-      "status": "todo",
-      "increment": "I16"
+      "status": "done",
+      "increment": "I16",
+      "note": "Cache keyed by question, options, pack version and canonical input; decision then reasoning alias at a 0.8 threshold, then a review item whose answer fills the cache."
     },
     {
       "id": "E21.F3.S2",

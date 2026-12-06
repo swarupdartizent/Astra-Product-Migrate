@@ -192,6 +192,11 @@ R2 (20 stories) is I14 to I17. R3 and R4 stories (6) follow.
 | API gaps from the I15 screens: a test run's per-scenario answer is not shown; an endpoint secret cannot be cleared; the owner sees open alerts only (no history); scenarios are retired and re-added, not edited; the monitor lists at most 100 alerts | Next agentification update |
 | Candidate thresholds are starting values, not fitted to outcomes; the risk factor uses rework only, and the design's AI risk record sets the risk class | With delivered workers |
 | The test range proves behaviour on the customer's scenarios only, and runs them one after another; a worker that stops reading its control endpoint cannot be rolled back by the platform (the worker page flags it) | By design (ADR 0014) |
+| I16 screens are not built yet; the I16 stories are served by the API only | I16 screens |
+| The decision model answers synchronously, up to 100 records per request; without `decision` and `reasoning` model aliases every record goes to a person | Bulk tagging jobs |
+| Shared-memory anonymisation is rule-based (values, numbers, identifiers and known names are removed); the person's sample check is the safeguard against what the rules miss | By design (ADR 0015) |
+| Releasing an ontology proposal links it to a newer pack version; a curator writes that version, which must pass a golden dataset test | By design (ADR 0015) |
+| The Blueprint Assistant is deterministic (questions and suggestions come from published pack metadata); it does not call a model | By design (ADR 0015) |
 | On this development machine the full web unit run needs `--maxWorkers=2`; with more workers some test files fail to start for lack of processes | Local machine |
 | OpenAPI does not yet describe the bearer scheme, problem+json errors, non-JSON export responses or status enums | I2 |
 | `/users` has no paging and no single-user endpoint | I12 (programme scale) |

@@ -616,6 +616,7 @@ class AgentRun(Base):
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0)
+    skills: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)  # approved project skills used
     trace_id: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1631,3 +1632,113 @@ class WorkerAlert(Base):
     acknowledged_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ------------------------------------------------------------------ shared learning and assistants (I16)
+
+class SharingAgreement(Base):
+    """Whether a tenant's contract allows its anonymised patterns to be shared (E21.F1.S2). Append-only: the latest
+    record decides, and with no record sharing is off."""
+
+    __tablename__ = "sharing_agreements"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    allowed: Mapped[bool] = mapped_column(Boolean)
+    reference: Mapped[str] = mapped_column(String(500))
+    note: Mapped[str | None] = mapped_column(Text)
+    recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MemoryBatch(Base):
+    """Anonymised patterns from one tenant, waiting for a person's sample check before they are shared."""
+
+    __tablename__ = "memory_batches"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    agreement_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sharing_agreements.id"))
+    status: Mapped[str] = mapped_column(String(20), default="sampling")
+    patterns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    sample: Mapped[list[int]] = mapped_column(JSONB)
+    built_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    built_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+
+
+class MemorySampleCheck(Base):
+    """A person's check of one sampled pattern in a batch (append-only)."""
+
+    __tablename__ = "memory_sample_checks"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("memory_batches.id", ondelete="CASCADE"))
+    pattern_index: Mapped[int] = mapped_column(Integer)
+    clean: Mapped[bool] = mapped_column(Boolean)
+    note: Mapped[str | None] = mapped_column(Text)
+    checked_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SharedPattern(Base):
+    """A pattern in shared memory. It carries no tenant reference (append-only)."""
+
+    __tablename__ = "shared_patterns"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("memory_batches.id"))
+    subject_type: Mapped[str] = mapped_column(String(40))
+    pattern_key: Mapped[str] = mapped_column(String(200))
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProjectSkill(Base):
+    """A skill drafted from repeated corrections or errors in a project (E21.F2.S1); used only once a person
+    approves it. Skills add advice to an agent's instructions and never change its guardrails or tools."""
+
+    __tablename__ = "project_skills"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    source_key: Mapped[str] = mapped_column(String(250))
+    origin: Mapped[str] = mapped_column(String(20))
+    agent_name: Mapped[str | None] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(300))
+    text: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(20), default="draft")
+    digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+
+
+class OntologyProposal(Base):
+    """A proposed change to a domain pack's ontology from a project (E06.F3.S1). Evidence is anonymised when the
+    proposal arrives; curators never see the tenant or project."""
+
+    __tablename__ = "ontology_proposals"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    pack_name: Mapped[str] = mapped_column(String(64))
+    base_version: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(30))
+    concept: Mapped[str | None] = mapped_column(String(200))
+    label: Mapped[str] = mapped_column(String(200))
+    definition: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    released_in: Mapped[str | None] = mapped_column(String(110))
