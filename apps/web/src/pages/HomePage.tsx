@@ -8,6 +8,7 @@ import { usePermissions } from '@/app/permissions';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useAuth } from '@/auth/useAuth';
+import { MyWorkerAlertsCard } from '@/features/agentification/MyWorkerAlertsCard';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import {
   Badge,
@@ -100,6 +101,7 @@ export function HomePage() {
       />
       <div className={styles.grid}>
         <div className={styles.column}>
+          <MyWorkerAlertsCard />
           <GetStartedCard />
           <RolesCard />
         </div>

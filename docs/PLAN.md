@@ -188,7 +188,8 @@ R2 (20 stories) is I14 to I17. R3 and R4 stories (6) follow.
 | Calibration needs decided items with a recorded suggestion: items raised before I14 by agents carry no suggestion and count as unscored; sources with fewer than 20 scored items are marked as too few to trust | With delivered work |
 | Actual effort imported before I14 has no factor, planned range or wave: those rows count as uncalibrated and not in a wave | Not planned (development data only) |
 | I14 screens are verified by unit tests and end-to-end tests (with accessibility checks) against recorded API responses, not yet signed in on the live stack | Next demo |
-| I15 screens are not built yet | I15 (screens) |
+| I15 screens are verified by unit tests and end-to-end tests (with accessibility checks) against recorded API responses, not yet signed in on the live stack | Next demo |
+| API gaps from the I15 screens: a test run's per-scenario answer is not shown; an endpoint secret cannot be cleared; the owner sees open alerts only (no history); scenarios are retired and re-added, not edited; the monitor lists at most 100 alerts | Next agentification update |
 | Candidate thresholds are starting values, not fitted to outcomes; the risk factor uses rework only, and the design's AI risk record sets the risk class | With delivered workers |
 | The test range proves behaviour on the customer's scenarios only, and runs them one after another; a worker that stops reading its control endpoint cannot be rolled back by the platform (the worker page flags it) | By design (ADR 0014) |
 | On this development machine the full web unit run needs `--maxWorkers=2`; with more workers some test files fail to start for lack of processes | Local machine |

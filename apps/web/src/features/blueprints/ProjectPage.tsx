@@ -28,6 +28,8 @@ import { DeltaTab } from '../delta/DeltaTab';
 import { ConversionTab } from '../conversion/ConversionTab';
 import { ChecklistTab } from '../checklist/ChecklistTab';
 import { PlanTab } from '../plan/PlanTab';
+import { AgentificationTab } from '../agentification/AgentificationTab';
+import { isAgentificationSection, type AgentificationSection } from '../agentification/model';
 
 export interface ProjectPageProps {
   projectId: string;
@@ -132,6 +134,13 @@ function ProjectWorkspace({ project, search }: { project: Project; search: Proje
       search: { tab: 'gates', ...next },
       replace,
     });
+  const goAgentification = (section: AgentificationSection) =>
+    void navigate({
+      to: '/projects/$projectId',
+      params: { projectId: project.id },
+      search: { tab: 'agentification', section },
+      replace: true,
+    });
   const planSection = PLAN_SECTIONS.includes(search.section as PlanSection)
     ? (search.section as PlanSection)
     : 'overview';
@@ -184,6 +193,7 @@ function ProjectWorkspace({ project, search }: { project: Project; search: Proje
           <Tab value="design">Design and build</Tab>
           <Tab value="loads">Loads and validation</Tab>
           <Tab value="gates">Gates and proof</Tab>
+          <Tab value="agentification">Agentification</Tab>
         </TabsList>
         <TabPanel value="editor">
           {latest && base.isPending ? (
@@ -279,6 +289,13 @@ function ProjectWorkspace({ project, search }: { project: Project; search: Proje
               ...(search.gate ? { gate: search.gate } : {}),
             }}
             onSearch={goGates}
+          />
+        </TabPanel>
+        <TabPanel value="agentification">
+          <AgentificationTab
+            project={project}
+            section={isAgentificationSection(search.section) ? search.section : 'workflows'}
+            onSection={goAgentification}
           />
         </TabPanel>
       </Tabs>

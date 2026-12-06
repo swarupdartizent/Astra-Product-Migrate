@@ -28,6 +28,8 @@ import { ConceptPage } from '@/features/ontology/ConceptPage';
 import { OntologyPage } from '@/features/ontology/OntologyPage';
 import { CONCEPT_TABS, parsePacksParam, type ConceptTab } from '@/features/ontology/tabs';
 import { AdapterRunPage } from '@/features/sources/AdapterRunPage';
+import { parseWorkerSearch, type WorkerSearch } from '@/features/agentification/model';
+import { WorkerPage } from '@/features/agentification/WorkerPage';
 import { DiscoveryRunPage } from '@/features/discovery/DiscoveryRunPage';
 import { PresalesPage } from '@/features/presales/PresalesPage';
 import { RUN_TABS, type RunTab } from '@/features/discovery/model';
@@ -416,6 +418,24 @@ const discoveryRunRoute = createRoute({
   },
 });
 
+const workerRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/digital-workers/$workerId',
+  validateSearch: (search: Record<string, unknown>): WorkerSearch => parseWorkerSearch(search),
+  component: function WorkerRoute() {
+    const { workerId } = workerRoute.useParams();
+    const search = workerRoute.useSearch();
+    const navigate = workerRoute.useNavigate();
+    return (
+      <WorkerPage
+        workerId={workerId}
+        search={search}
+        onSearch={(next, replace) => void navigate({ search: next, replace })}
+      />
+    );
+  },
+});
+
 const presalesRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/presales',
@@ -460,6 +480,7 @@ export const routeTree = rootRoute.addChildren([
     conceptRoute,
     discoveryRunRoute,
     presalesRoute,
+    workerRoute,
   ]),
 ]);
 

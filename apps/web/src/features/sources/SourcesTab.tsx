@@ -41,6 +41,7 @@ import {
 import s from '../shared.module.css';
 import { validateConnection, type ConnForm } from './model';
 import { ActivityImports } from '../discovery/ActivityImports';
+import { ProcessLogImports } from '../agentification/ProcessLogImports';
 import { adapterRunStatus, RUN_KIND_LABELS } from '../adapters/model';
 
 export function SourcesTab({ tenant }: { tenant: Tenant }) {
@@ -190,6 +191,7 @@ function ConnectionCard({
           )}
         </section>
         <ActivityImports connection={c} />
+        <ProcessLogImports connection={c} />
       </CardBody>
       {c.can_manage ? (
         <CardFooter>

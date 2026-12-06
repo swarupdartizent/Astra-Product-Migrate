@@ -233,6 +233,8 @@ def test_from_process_log_to_a_certified_worker_in_production(client: Any, admin
 
     # E20.F1.S2: a design cannot be approved without all four parts, nor by its author
     url = f"/api/v1/projects/{pid}/digital-workers"
+    eligible = {o["id"] for o in client.get(f"{url}/eligible-owners", headers=arch_h).json()}
+    assert owner in eligible and arch not in eligible
     assert client.post(url, headers=arch_h, json={"name": "Claim payer", "process": "Claim intake",
                                                   "owner_id": arch}).status_code == 422
     w = client.post(url, headers=arch_h, json={"name": "Claim payer", "process": "Claim intake", "owner_id": owner})

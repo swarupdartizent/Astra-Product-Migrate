@@ -27,6 +27,7 @@ from astra_migrate.db.models import (
     DigitalWorker,
     ProcessLogImport,
     Project,
+    RoleAssignment,
     SourceConnection,
     Tenant,
     User,
@@ -140,6 +141,20 @@ def _worker(s: Session, principal: Principal, worker_id: uuid.UUID, perm: P | No
         raise not_found("Digital Worker")
     t, p = project_for(s, principal, w.project_id, perm)
     return t, p, w
+
+
+@router.get("/projects/{project_id}/digital-workers/eligible-owners")
+def eligible_owners(project_id: uuid.UUID, principal: CurrentPrincipal, s: DB) -> list[dict[str, Any]]:
+    """People who can own a Digital Worker on this project: those who may operate workers here."""
+    t, p = project_for(s, principal, project_id, P.WORKER_DESIGN)
+    ids = set(s.scalars(select(RoleAssignment.user_id).distinct()))
+    out = []
+    for uid in ids:
+        if has_project_permission(load_grants(s, uid), P.WORKER_OPERATE, scope_of(t), p.id):
+            u = s.get(User, uid)
+            if u is not None and u.kind == "person":
+                out.append({"id": u.id, "name": u.display_name, "email": u.email})
+    return sorted(out, key=lambda x: str(x["name"]).lower())
 
 
 @router.post("/projects/{project_id}/digital-workers", status_code=201)

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Health, Me } from '@/api/types';
 import { jsonResponse, renderWithRouter } from '@/test/utils';
@@ -69,8 +69,11 @@ describe('HomePage', () => {
     route({});
     renderWithRouter(<HomePage />);
 
-    const alerts = await screen.findAllByRole('alert');
-    expect(alerts.length).toBeGreaterThanOrEqual(2);
+    // Each card reports its own failure (role assignments, platform status, worker alerts).
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(3),
+    );
+    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText('Operational')).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
