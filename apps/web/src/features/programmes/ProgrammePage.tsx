@@ -5,6 +5,7 @@ import { RequirePermission } from '@/app/RequirePermission';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Badge, Callout, PageHeader, Skeleton, Tab, TabPanel, Tabs, TabsList } from '@/ui';
 import { FleetView } from './FleetView';
+import { IndexView } from './IndexView';
 import { MeteringView } from './MeteringView';
 import {
   partnerScopeText,
@@ -122,6 +123,9 @@ function ProgrammeDetailView({ programmeId, search, onSearch }: ProgrammePagePro
         </TabPanel>
         <TabPanel value="setup">
           {section === 'setup' ? <SetupView programme={p} /> : null}
+        </TabPanel>
+        <TabPanel value="index">
+          {section === 'index' ? <IndexView programme={p} /> : null}
         </TabPanel>
         <TabPanel value="fleet">
           {section === 'fleet' ? (

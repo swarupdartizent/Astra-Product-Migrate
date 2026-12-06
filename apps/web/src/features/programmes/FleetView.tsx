@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { FileSignature, Radar } from 'lucide-react';
+import { FileSignature, Lock, Radar } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { useSourceConnections } from '@/api/adapters';
 import {
   useConsents,
+  useContractBand,
   useFleet,
   useFleetScans,
   useRecordConsent,
@@ -12,6 +13,7 @@ import {
 } from '@/api/programmes';
 import type {
   Consent,
+  FleetIndex,
   FleetRow,
   FleetScan,
   MciScore,
@@ -43,6 +45,7 @@ import {
   bandInfo,
   CONSENT_SCOPE_MIN,
   consentErrors,
+  contractReferenceError,
   fmt,
   scanStatus,
   type ConsentField,
@@ -65,6 +68,7 @@ export function FleetView({
 }) {
   const q = useFleet(programme.id);
   const headingRef = useRef<HTMLSpanElement>(null);
+  const [contracting, setContracting] = useState<FleetRow | null>(null);
   if (q.isPending) return <Skeleton height="18rem" />;
   if (q.isError) {
     return (
@@ -151,7 +155,11 @@ export function FleetView({
           <CardHeader
             titleId="fleet-customers-head"
             title="Customers"
-            description="Consent and the latest succeeded light scan of each customer."
+            description={`Consent and the Complexity band of each customer: a contracted band never changes; any other band is the latest light scan scored with ${
+              fleet.weights_version !== null
+                ? `weights version ${String(fleet.weights_version)}`
+                : 'the starting weights'
+            }.`}
           />
           {fleet.customers.length === 0 ? (
             <EmptyState compact title="No customers" />
@@ -171,7 +179,7 @@ export function FleetView({
                     <th scope="col">Partner</th>
                     <th scope="col">Segment</th>
                     <th scope="col">Consent</th>
-                    <th scope="col">Latest scan</th>
+                    <th scope="col">Band and score</th>
                     <th scope="col">
                       <span className="sr-only">Actions</span>
                     </th>
@@ -184,7 +192,9 @@ export function FleetView({
                       row={c}
                       partner={partnerName(c.partner_id)}
                       current={c.customer_id === selected}
+                      canContract={programme.can_manage}
                       onOpen={() => open(c.customer_id)}
+                      onContract={() => setContracting(c)}
                     />
                   ))}
                 </tbody>
@@ -217,7 +227,97 @@ export function FleetView({
           </Card>
         )}
       </div>
+      {contracting?.index ? (
+        <ContractDialog
+          programmeId={programme.id}
+          customer={contracting}
+          index={contracting.index}
+          onClose={() => setContracting(null)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function ContractedBadge() {
+  return (
+    <Badge tone="neutral" icon={<Lock aria-hidden="true" />}>
+      Contracted
+    </Badge>
+  );
+}
+
+function ContractDialog({
+  programmeId,
+  customer,
+  index,
+  onClose,
+}: {
+  programmeId: string;
+  customer: FleetRow;
+  index: FleetIndex;
+  onClose: () => void;
+}) {
+  const contract = useContractBand(programmeId);
+  const [reference, setReference] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const clientError = contractReferenceError(reference);
+  const errors = mergeFieldErrors<'reference'>(
+    clientError ? { reference: clientError } : {},
+    contract.error,
+    submitted,
+  );
+  const band = bandInfo(index.band);
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+      title={`Contract band: ${customer.customer}`}
+      description={`Fixes ${customer.customer}’s band as ${band.label}, score ${fmt(index.score)}, with ${
+        index.weights_version !== null
+          ? `weights version ${String(index.weights_version)}`
+          : 'the starting weights (stored as version 1)'
+      }. The band then never changes: later weights versions, planning, the programme view and metering all keep it. A contract cannot be edited or removed.`}
+      submitLabel="Contract band"
+      size="sm"
+      pending={contract.isPending}
+      error={contract.error}
+      fields={['reference']}
+      onSubmit={() => {
+        setSubmitted(true);
+        if (clientError) return;
+        contract.mutate(
+          { tenantId: customer.customer_id, reference: reference.trim() },
+          {
+            onSuccess: (out) => {
+              toast.success(
+                `${customer.customer}: ${bandInfo(out.band).label} band contracted (${out.reference})`,
+              );
+              onClose();
+            },
+          },
+        );
+      }}
+    >
+      <Field
+        label="Contract or order reference"
+        help="Where the agreed band is written down, e.g. an order number."
+        error={errors.reference}
+        required
+      >
+        <Input
+          value={reference}
+          maxLength={300}
+          autoComplete="off"
+          onChange={(e) => {
+            setReference(e.target.value);
+            if (contract.error) contract.reset();
+          }}
+        />
+      </Field>
+    </FormDialog>
   );
 }
 
@@ -225,14 +325,19 @@ function FleetCustomerRow({
   row: c,
   partner,
   current,
+  canContract,
   onOpen,
+  onContract,
 }: {
   row: FleetRow;
   partner: string | null;
   current: boolean;
+  canContract: boolean;
   onOpen: () => void;
+  onContract: () => void;
 }) {
-  const band = bandInfo(c.scan?.mci?.band);
+  const idx = c.index;
+  const band = bandInfo(idx?.band);
   return (
     <tr aria-current={current ? 'true' : undefined}>
       <th scope="row">{c.customer}</th>
@@ -246,10 +351,20 @@ function FleetCustomerRow({
         )}
       </td>
       <td>
-        {c.scan?.mci ? (
-          <span className={s.row}>
-            <StatusPill tone={band.tone}>{band.label}</StatusPill>
-            <span className={styles.num}>{fmt(c.scan.mci.score)}</span>
+        {idx ? (
+          <span className={s.cellStack}>
+            <span className={s.row}>
+              <StatusPill tone={band.tone}>{band.label}</StatusPill>
+              <span className={styles.num}>{fmt(idx.score)}</span>
+              {idx.contracted ? <ContractedBadge /> : null}
+            </span>
+            <span className={`${s.xs} ${s.muted}`}>
+              {idx.contracted
+                ? `Contract ${idx.contract_reference ?? ''}, weights version ${String(idx.weights_version ?? '')}`
+                : idx.weights_version !== null
+                  ? `Weights version ${String(idx.weights_version)}`
+                  : 'Starting weights'}
+            </span>
           </span>
         ) : (
           <span className={s.muted}>Not scanned</span>
@@ -257,6 +372,16 @@ function FleetCustomerRow({
       </td>
       <td>
         <span className={s.rowActions}>
+          {canContract && idx && !idx.contracted ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Contract band of ${c.customer}…`}
+              onClick={onContract}
+            >
+              Contract band…
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant={current ? 'secondary' : 'ghost'}

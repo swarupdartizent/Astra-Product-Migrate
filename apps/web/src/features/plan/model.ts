@@ -1,4 +1,5 @@
 import type {
+  AccuracyTrend,
   CoexistenceIn,
   CutoverOption,
   Disposition,
@@ -21,6 +22,7 @@ export const PLAN_SECTIONS = [
   'risks',
   'cutover',
   'baselines',
+  'accuracy',
   'gaps',
 ] as const;
 export type PlanSection = (typeof PLAN_SECTIONS)[number];
@@ -36,6 +38,7 @@ export const SECTION_LABELS: Record<PlanSection, string> = {
   risks: 'Risks',
   cutover: 'Cutover',
   baselines: 'Baselines and exports',
+  accuracy: 'Estimate accuracy',
   gaps: 'Gaps',
 };
 
@@ -234,4 +237,35 @@ export function parseTimings(
   }
   if (Object.keys(timings).length === 0) return { timings, error: 'Enter at least one timing.' };
   return { timings, error: null };
+}
+
+// ---------- Estimate accuracy (I14) ----------
+
+/** A percentage the API rounds to one decimal; signed when the sign carries meaning. */
+export function formatPct(value: number | null, signed = false): string {
+  if (value === null) return '—';
+  const text = `${Math.abs(value).toFixed(1)}%`;
+  if (text === '0.0%') return text;
+  if (signed) return `${value > 0 ? '+' : '−'}${text}`;
+  return value < 0 ? `−${text}` : text;
+}
+
+/** Column labels for the API's definitions, in the order the table shows them. */
+export const ACCURACY_TERMS: readonly { key: string; label: string }[] = [
+  { key: 'error_pct', label: 'Error' },
+  { key: 'mean_abs_error_pct', label: 'Mean absolute error per task' },
+  { key: 'within_range_pct', label: 'Within range' },
+];
+
+/** The trend from the first to the last wave with actual effort, as a sentence. */
+export function trendSentence(t: AccuracyTrend): string {
+  const from = formatPct(t.from);
+  const to = formatPct(t.to);
+  if (t.direction === 'improving') {
+    return `Estimates are improving: the mean absolute error per task fell from ${from} in ${t.from_wave} to ${to} in ${t.to_wave}.`;
+  }
+  if (t.direction === 'worsening') {
+    return `Estimates are getting worse: the mean absolute error per task rose from ${from} in ${t.from_wave} to ${to} in ${t.to_wave}.`;
+  }
+  return `Estimates are unchanged: the mean absolute error per task was ${from} in ${t.from_wave} and ${to} in ${t.to_wave}.`;
 }

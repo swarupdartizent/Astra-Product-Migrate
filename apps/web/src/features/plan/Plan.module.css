@@ -361,3 +361,63 @@
   gap: var(--space-3);
   align-items: start;
 }
+
+/* Estimate accuracy (I14). */
+.accWrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.accWrap:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.accTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.accTable caption {
+  text-align: left;
+}
+
+.accTable th,
+.accTable td {
+  padding: var(--space-1-5) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.accTable thead th {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.accTable tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.accNum {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.terms {
+  display: grid;
+  gap: var(--space-1-5);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.terms dt {
+  font-weight: var(--weight-semibold);
+}
+
+.terms dd {
+  margin: 0;
+  color: var(--color-text-secondary);
+}

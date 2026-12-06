@@ -10,12 +10,20 @@ import type { Tone } from '@/ui';
 
 // ---------- Sections and URL state ----------
 
-export const PROGRAMME_SECTIONS = ['overview', 'setup', 'fleet', 'portfolio', 'metering'] as const;
+export const PROGRAMME_SECTIONS = [
+  'overview',
+  'setup',
+  'index',
+  'fleet',
+  'portfolio',
+  'metering',
+] as const;
 export type ProgrammeSection = (typeof PROGRAMME_SECTIONS)[number];
 
 export const PROGRAMME_SECTION_LABELS: Record<ProgrammeSection, string> = {
   overview: 'Overview',
   setup: 'Set-up',
+  index: 'Complexity Index',
   fleet: 'Fleet',
   portfolio: 'Portfolio',
   metering: 'Metering',
@@ -297,4 +305,65 @@ export function consentErrors(v: Record<ConsentField, string>): FieldErrors<Cons
     out.reference = 'Say where the signed consent is kept (3–1000 characters).';
   }
   return out;
+}
+
+// ---------- Complexity Index versions and recalibration (I14) ----------
+
+const VERSION_SOURCE: Record<string, { label: string; meaning: string }> = {
+  starting: {
+    label: 'Starting assumptions',
+    meaning: 'The weights the programme started with, recorded before the first change.',
+  },
+  manual: { label: 'Changed by hand', meaning: 'Changed in set-up by the programme owner.' },
+  recalibration: {
+    label: 'Recalibration',
+    meaning: 'Fitted to actual effort and blended with the weights before.',
+  },
+};
+
+export function versionSource(source: string): { label: string; meaning: string } {
+  return VERSION_SOURCE[source] ?? { label: source, meaning: '' };
+}
+
+/** Why customers were left out of a recalibration fit (programme.recalibration `skipped`). */
+export const SKIPPED_LABELS: Record<string, string> = {
+  not_in_included_waves: 'Not placed in these waves by the latest portfolio plan',
+  no_scan: 'No light scan yet',
+  no_actual_effort: 'No actual effort imported',
+  unreachable: 'Their database could not be read',
+};
+
+/** Weights are shares of 1; four decimals, as the API stores them. */
+export function formatWeight(w: number | null | undefined): string {
+  return w === null || w === undefined ? '—' : w.toFixed(4);
+}
+
+/** The change from one weight to another, signed; "No change" when equal at four decimals. */
+export function weightChange(from: number | undefined, to: number | undefined): string {
+  if (from === undefined || to === undefined) return '—';
+  const d = to - from;
+  const text = Math.abs(d).toFixed(4);
+  if (text === '0.0000') return 'No change';
+  return `${d > 0 ? '+' : '−'}${text}`;
+}
+
+export function formatCorrelation(r: number | null | undefined): string {
+  return r === null || r === undefined ? 'Not defined' : r.toFixed(3);
+}
+
+/** A version's basis value as a number, when the API recorded one. */
+export function basisNumber(basis: Record<string, unknown>, key: string): number | null {
+  const v = basis[key];
+  return typeof v === 'number' ? v : null;
+}
+
+export const CONTRACT_REFERENCE_MIN = 3;
+
+export function contractReferenceError(reference: string): string | undefined {
+  const n = reference.trim().length;
+  if (n < CONTRACT_REFERENCE_MIN) {
+    return `Give the contract or order reference (at least ${String(CONTRACT_REFERENCE_MIN)} characters).`;
+  }
+  if (n > 300) return 'Keep the reference under 300 characters.';
+  return undefined;
 }

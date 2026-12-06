@@ -39,7 +39,12 @@ function meWith(permissions: string[]): Handler {
 }
 
 beforeEach(() => {
-  routes = { '/api/v1/me': meWith(['tenant:read', 'golden:run']) };
+  routes = {
+    '/api/v1/me': meWith(['tenant:read', 'golden:run']),
+    // The page also shows confidence calibration (I14); empty here, covered in i14-screens.
+    '/api/v1/evaluation/calibration': () =>
+      jsonResponse({ sources: [], unscored: {}, bins: 10, min_items: 20, thresholds: [], rule: '' }),
+  };
   fetchMock.mockImplementation((input, init) => {
     const raw = typeof input === 'string' ? input : (input as Request).url;
     const url = new URL(raw, 'http://localhost');

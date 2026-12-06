@@ -1,6 +1,8 @@
 import type {
   ReviewDecideOut,
   ReviewAction,
+  ReviewBulkOut,
+  ReviewBulkPreview,
   ReviewEvidence,
   ReviewItem,
   ReviewQueueQuery,
@@ -279,6 +281,70 @@ export function recordedMessage(out: ReviewDecideOut): { tone: 'success' | 'info
     default:
       return { tone: 'info', text: `Recorded: ${out.recorded.replace(/_/g, ' ')}.` };
   }
+}
+
+// ---------- Bulk approval (I14) ----------
+
+/** The API's bounds: at least two items, a reason of 10 characters or more. */
+export const BULK_MIN_ITEMS = 2;
+export const BULK_MIN_NOTE = 10;
+
+export interface BulkForm {
+  option: string;
+  note: string;
+  /** Eligible items the reviewer unchecked; everything else in the preview is approved. */
+  unchecked: readonly string[];
+}
+
+export type BulkField = 'option' | 'note' | 'item_ids';
+
+/** The checked items, in the preview's order. */
+export function bulkSelection(p: ReviewBulkPreview, unchecked: readonly string[]): string[] {
+  return p.eligible.filter((i) => !unchecked.includes(i.id)).map((i) => i.id);
+}
+
+/** Mirrors the API's rules (review.bulk_approve) so the reviewer sees problems before submitting. */
+export function validateBulk(f: BulkForm, p: ReviewBulkPreview): FieldErrors<BulkField> {
+  const e: FieldErrors<BulkField> = {};
+  const ids = bulkSelection(p, f.unchecked);
+  if (ids.length < BULK_MIN_ITEMS) {
+    e.item_ids = `Keep at least ${String(BULK_MIN_ITEMS)} items checked (${String(ids.length)} now).`;
+  } else if (ids.length > p.max_items) {
+    e.item_ids = `Approve at most ${String(p.max_items)} items together (${String(ids.length)} checked).`;
+  }
+  if (!p.options.includes(f.option)) {
+    e.option = 'Choose the option to approve.';
+  } else {
+    const clash = p.eligible.filter((i) => {
+      const first = p.first_approver_options[i.id];
+      return ids.includes(i.id) && first !== undefined && first !== f.option;
+    });
+    if (clash.length > 0) {
+      e.option = `${clash
+        .map(
+          (i) => `“${i.title}”: its first approver chose “${p.first_approver_options[i.id] ?? ''}”`,
+        )
+        .join(
+          '; ',
+        )}. Choose that option, or uncheck ${clash.length === 1 ? 'the item' : 'those items'}.`;
+    }
+  }
+  const n = f.note.trim().length;
+  if (n < BULK_MIN_NOTE) {
+    e.note = `Give the reason (at least ${String(BULK_MIN_NOTE)} characters, ${String(n)} so far). It is recorded on every item.`;
+  }
+  return e;
+}
+
+/** What the API recorded, in words. */
+export function bulkResultText(out: ReviewBulkOut): string {
+  const parts = [`Approved ${String(out.approved)} item(s).`];
+  if (out.approval_recorded > 0) {
+    parts.push(
+      `${String(out.approval_recorded)} item(s) need two approvals: yours is recorded and they wait for a second approver.`,
+    );
+  }
+  return parts.join(' ');
 }
 
 export const ACTION_SUBMIT: Record<ReviewAction, string> = {

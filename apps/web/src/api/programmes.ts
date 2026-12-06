@@ -2,16 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiDownload, withQuery } from './client';
 import { isApiError } from './errors';
 import type {
+  BandContractOut,
   Consent,
   ConsentIn,
   CustomerAssignIn,
   Fleet,
   FleetScan,
+  MciVersions,
   Metering,
   PodIn,
   PortfolioPlan,
   ProgrammeDetail,
   ProgrammeView,
+  Recalibration,
+  RecalibrationIn,
   SetupIn,
   WaveIn,
 } from './programmes-types';
@@ -28,6 +32,7 @@ export const programmeDetailKeys = {
   fleet: (id: string) => [...programmeKeys.all, id, 'fleet'] as const,
   plan: (id: string) => [...programmeKeys.all, id, 'plan'] as const,
   metering: (id: string) => [...programmeKeys.all, id, 'metering'] as const,
+  versions: (id: string) => [...programmeKeys.all, id, 'mci-versions'] as const,
   consents: (tenantId: string) => ['fleet', tenantId, 'consents'] as const,
   scans: (tenantId: string) => ['fleet', tenantId, 'scans'] as const,
 };
@@ -230,6 +235,47 @@ export function useStartScan(programmeId: string, tenantId: string) {
     mutationFn: (connectionId: string) =>
       api.post<FleetScan>(`/tenants/${enc(tenantId)}/fleet-scans`, {
         connection_id: connectionId,
+      }),
+    onSuccess: changed,
+  });
+}
+
+// ---------- Complexity Index versions, recalibration and contracted bands (I14) ----------
+
+/** Every weights version, newest first, and the contracted bands the caller can see. */
+export function useMciVersions(id: string) {
+  return useQuery({
+    queryKey: programmeDetailKeys.versions(id),
+    queryFn: ({ signal }) => api.get<MciVersions>(`${base(id)}/mci/versions`, { signal }),
+  });
+}
+
+/** Everything a new weights version or a contract changes: detail, versions, fleet, view, metering. */
+function useIndexChanged(id: string) {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: programmeDetailKeys.one(id) });
+}
+
+/**
+ * Proposes (apply: false) or stores (apply: true, with a reason) weights fitted to actual effort
+ * after a wave. A mutation: each call fits on the server, and a preview is asked for on purpose.
+ */
+export function useRecalibration(id: string) {
+  const changed = useIndexChanged(id);
+  return useMutation({
+    mutationFn: (body: RecalibrationIn) =>
+      api.post<Recalibration>(`${base(id)}/mci/recalibration`, body),
+    onSuccess: (r) => (r.applied ? changed() : undefined),
+  });
+}
+
+/** Fixes a customer's band as contracted; it never changes afterwards. */
+export function useContractBand(id: string) {
+  const changed = useIndexChanged(id);
+  return useMutation({
+    mutationFn: ({ tenantId, reference }: { tenantId: string; reference: string }) =>
+      api.post<BandContractOut>(`${base(id)}/customers/${enc(tenantId)}/band-contract`, {
+        reference,
       }),
     onSuccess: changed,
   });

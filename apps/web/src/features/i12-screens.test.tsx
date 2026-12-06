@@ -204,6 +204,7 @@ function view(over: Partial<ProgrammeView> = {}): ProgrammeView {
         segment: 'Region north',
         band: 'medium',
         score: 42.5,
+        band_contracted: false,
         scanned_at: '2026-11-18T09:05:00Z',
         gates: [{ project: 'Upgrade', project_id: 'pr1', passed: 3, of: 8, next_gate: 'design' }],
         open_vendor_gaps: 2,
@@ -559,10 +560,12 @@ describe('Fleet', () => {
           partner_id: 'pa',
           consent: false,
           scan: null,
+          index: null,
         },
       ],
       segments: [],
       scope: 'programme',
+      weights_version: null,
       ...over,
     };
   }
@@ -647,7 +650,23 @@ describe('Fleet', () => {
     routes[`GET ${PR}/fleet`] = () =>
       jsonResponse(
         fleet({
-          customers: [{ ...fleet().customers[0]!, consent: true, scan: scans[0] ?? null }],
+          customers: [
+            {
+              ...fleet().customers[0]!,
+              consent: true,
+              scan: scans[0] ?? null,
+              index: scans[0]
+                ? {
+                    band: 'medium',
+                    score: 42.5,
+                    contracted: false,
+                    weights_version: null,
+                    contract_reference: null,
+                    contracted_at: null,
+                  }
+                : null,
+            },
+          ],
           segments: scans.length
             ? [
                 {
@@ -815,6 +834,7 @@ describe('Metering', () => {
         partner_id: 'pa',
         band: 'medium',
         score: 42.5,
+        band_contracted: false,
         gates_passed: 3,
         effort_hours: 120,
         elapsed_days: 45,

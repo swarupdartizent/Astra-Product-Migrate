@@ -96,3 +96,89 @@
   margin: 0;
   padding-left: var(--space-5);
 }
+
+/* Confidence calibration (I14). */
+.terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.terms dt {
+  font-weight: var(--weight-semibold);
+}
+
+.terms dd {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.sourceDetail {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+
+.sourceSummary {
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+  padding: var(--space-1) 0;
+}
+
+.sourceDetail[open] > .sourceSummary {
+  margin-bottom: var(--space-2);
+}
+
+.bars {
+  min-width: 10rem;
+}
+
+.barTrack {
+  display: block;
+  height: 0.5rem;
+  margin: var(--space-0-5) 0;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-subtle);
+  overflow: hidden;
+}
+
+.barConfidence,
+.barAccuracy,
+.legendConfidence,
+.legendAccuracy {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+}
+
+.barConfidence,
+.legendConfidence {
+  background: var(--color-accent);
+}
+
+/* Striped, so the two bars differ by more than colour. */
+.barAccuracy,
+.legendAccuracy {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-success-text) 0 3px,
+    transparent 3px 5px
+  );
+  border: 1px solid var(--color-success-text);
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.legendConfidence,
+.legendAccuracy {
+  display: inline-block;
+  width: 1.25rem;
+  height: 0.5rem;
+}

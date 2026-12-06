@@ -575,6 +575,56 @@ export interface ActualsResult {
   hours: number;
 }
 
+// ---------- Estimate accuracy (I14, E21.F3.S2): planning/service.estimate_accuracy ----------
+
+/** Estimate error of one wave's tasks with actual effort. Percentages are 0–100, or null. */
+export interface WaveAccuracy {
+  /** Null for tasks not in a wave. */
+  wave: string | null;
+  name: string;
+  tasks: number;
+  planned_hours: number;
+  actual_hours: number;
+  error_pct: number | null;
+  mean_abs_error_pct: number | null;
+  within_range_pct: number | null;
+  /** Tasks planned with a calibration factor other than 1. */
+  calibrated_tasks: number;
+  /** Tasks whose hours a person overrode (left out of calibration). */
+  overridden_tasks: number;
+}
+
+export interface AccuracyTrend {
+  from_wave: string;
+  to_wave: string;
+  /** Mean absolute error per task, first and last wave (percent). */
+  from: number;
+  to: number;
+  direction: 'improving' | 'worsening' | 'unchanged' | (string & {});
+}
+
+/** The calibration later estimates of one rule use. */
+export interface RuleCalibration {
+  /** 1.0 until the rule has `min_samples` past tasks. */
+  factor: number;
+  samples: number;
+  /** Up to ten task keys the factor is based on. */
+  past_tasks: string[];
+  note: string;
+}
+
+export interface EstimateAccuracy {
+  /** In wave order; tasks without a wave last. */
+  waves: WaveAccuracy[];
+  trend: AccuracyTrend | null;
+  /** Estimation rule id → its calibration. */
+  factors: Record<string, RuleCalibration>;
+  tasks_with_actuals: number;
+  min_samples: number;
+  /** One-line definitions of error_pct, mean_abs_error_pct and within_range_pct. */
+  definitions: Record<string, string>;
+}
+
 // ---------- Gaps ----------
 
 export const GAP_ROUTES = [

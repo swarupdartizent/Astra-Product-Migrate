@@ -249,3 +249,70 @@ export const GATE_COMMANDS = [
   'python -m astra_migrate.evaluation run --out x.json',
   'python -m astra_migrate.evaluation record --release R2 --reason "..."',
 ].join('\n');
+
+// ---------- Confidence calibration (I14, E22.F1.S3) ----------
+
+/** A rate from 0 to 1 as a percentage with one decimal; a dash when there is none. */
+export function formatRate(value: number | null | undefined): string {
+  return value === null || value === undefined ? '—' : `${(value * 100).toFixed(1)}%`;
+}
+
+/** Confidence minus accuracy, in percentage points (positive: more confident than right). */
+export function formatGap(confidence: number | null, accuracy: number | null): string {
+  if (confidence === null || accuracy === null) return '—';
+  const d = (confidence - accuracy) * 100;
+  const text = Math.abs(d).toFixed(1);
+  if (text === '0.0') return '0.0 pts';
+  return `${d > 0 ? '+' : '−'}${text} pts`;
+}
+
+/** A bin's range as percentages, e.g. "90–100%". */
+export function binLabel(low: number, high: number): string {
+  return `${String(Math.round(low * 100))}–${String(Math.round(high * 100))}%`;
+}
+
+const DIRECTION: Record<string, { label: string; tone: Tone; meaning: string }> = {
+  overconfident: {
+    label: 'Overconfident',
+    tone: 'warning',
+    meaning: 'States more confidence than its accuracy supports.',
+  },
+  underconfident: {
+    label: 'Underconfident',
+    tone: 'info',
+    meaning: 'Is right more often than its confidence says.',
+  },
+  calibrated: {
+    label: 'Calibrated',
+    tone: 'success',
+    meaning: 'Confidence and accuracy are within 5 points.',
+  },
+};
+
+export function directionInfo(d: string | null): { label: string; tone: Tone; meaning: string } {
+  if (d === null) return { label: 'No items', tone: 'neutral', meaning: 'Nothing scored yet.' };
+  return DIRECTION[d] ?? { label: d, tone: 'neutral', meaning: '' };
+}
+
+/** What each calibration figure means, in one line. */
+export const CALIBRATION_TERMS: readonly { term: string; meaning: string }[] = [
+  {
+    term: 'Mean confidence',
+    meaning: 'The average confidence the source stated on its scored items.',
+  },
+  { term: 'Accuracy', meaning: 'The share of scored items the reviewer judged right.' },
+  {
+    term: 'ECE',
+    meaning:
+      'Expected calibration error: the gap between confidence and accuracy, averaged over ten confidence bins and weighted by items. 0 is perfect.',
+  },
+  {
+    term: 'Brier score',
+    meaning:
+      'The mean squared difference between confidence and the outcome (1 right, 0 wrong). Lower is better.',
+  },
+  {
+    term: 'Direction',
+    meaning: 'Over- or underconfident when confidence and accuracy differ by more than 5 points.',
+  },
+];

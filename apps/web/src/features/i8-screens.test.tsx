@@ -300,7 +300,7 @@ describe('ReviewWorkbenchTab queue', () => {
       ).toBe(true),
     );
 
-    await userEvent.click(screen.getByRole('button', { name: /Trigger does not compile/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Trigger does not compile/ }));
     await waitFor(() =>
       expect(
         queriesOf('/api/v1/projects/pr1/review-queue').some(
@@ -308,7 +308,7 @@ describe('ReviewWorkbenchTab queue', () => {
         ),
       ).toBe(true),
     );
-    expect(screen.getByRole('button', { name: /Trigger does not compile/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Trigger does not compile/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

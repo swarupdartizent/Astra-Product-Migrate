@@ -178,6 +178,19 @@ export interface FleetRow {
   consent: boolean;
   /** The latest succeeded scan. */
   scan: FleetScan | null;
+  /** The customer's band: the contracted one, or the latest scan scored with the current weights. */
+  index: FleetIndex | null;
+}
+
+/** programme.band_of: a contracted band never changes; otherwise it follows the current weights. */
+export interface FleetIndex {
+  band: Band;
+  score: number;
+  contracted: boolean;
+  /** The weights version the band was scored with; null before any version is stored. */
+  weights_version: number | null;
+  contract_reference: string | null;
+  contracted_at: DateTime | null;
 }
 
 export interface FleetSegment {
@@ -192,6 +205,8 @@ export interface Fleet {
   customers: FleetRow[];
   segments: FleetSegment[];
   scope: ProgrammeScope;
+  /** The programme's current weights version; null while the starting weights are unchanged. */
+  weights_version: number | null;
 }
 
 // ---------- Portfolio planner ----------
@@ -254,6 +269,8 @@ export interface ViewCustomer {
   segment: string | null;
   band: Band | null;
   score: number | null;
+  /** The band is fixed by a contract and never changes. */
+  band_contracted: boolean;
   scanned_at: DateTime | null;
   gates: ProjectGates[];
   open_vendor_gaps: number;
@@ -289,6 +306,8 @@ export interface MeteringCustomer {
   partner_id: Uuid | null;
   band: Band | null;
   score: number | null;
+  /** The band is fixed by a contract and never changes. */
+  band_contracted: boolean;
   gates_passed: number;
   effort_hours: number;
   elapsed_days: number | null;
@@ -322,4 +341,112 @@ export interface Metering {
   gate_evidence: GateEvidence[];
   segment_waves: SegmentWave[];
   plan_number: number | null;
+}
+
+// ---------- Complexity Index versions, recalibration and contracts (I14, E18.F2.S3) ----------
+
+export type MciVersionSource = 'starting' | 'manual' | 'recalibration';
+
+/** One stored, append-only weights version (api/routes/programmes._version_out). */
+export interface MciVersion {
+  number: number;
+  source: MciVersionSource | (string & {});
+  /** The wave the recalibration used actual effort up to; null for other sources. */
+  after_wave: string | null;
+  weights: Record<string, number>;
+  ranges: Record<string, [number, number]>;
+  bands: { simple: number; medium: number };
+  /** What a recalibration was based on (samples, blend, fit, …); partners see no customer ids. */
+  basis: Record<string, unknown>;
+  reason: string;
+  created_by: string | null;
+  created_at: DateTime | null;
+}
+
+export interface BandContract {
+  customer_id: Uuid;
+  customer: string;
+  band: Band;
+  score: number;
+  weights_version: number;
+  reference: string;
+  contracted_by: string | null;
+  contracted_at: DateTime | null;
+}
+
+export interface MciVersions {
+  /** Newest first. Empty until the first change: the current weights are then the starting ones. */
+  versions: MciVersion[];
+  current_version: number | null;
+  current: {
+    weights: Record<string, number>;
+    ranges: Record<string, [number, number]>;
+    bands: { simple: number; medium: number };
+  };
+  /** Contracted bands of the customers the caller can see. */
+  contracts: BandContract[];
+  /** Programme owner: may recalibrate and contract bands. */
+  can_manage: boolean;
+}
+
+/** A customer whose band a proposal would change; contracted ones are listed as kept. */
+export interface BandChange {
+  customer_id: Uuid;
+  customer: string;
+  from: Band;
+  to: Band;
+  score_from: number;
+  score_to: number;
+  contracted: boolean;
+}
+
+export interface RecalibrationSkipped {
+  not_in_included_waves: number;
+  no_scan: number;
+  no_actual_effort: number;
+  unreachable: number;
+}
+
+/** POST /programmes/{id}/mci/recalibration (programme.recalibration). */
+export interface Recalibration {
+  applied: boolean;
+  after_wave: string;
+  waves_included: string[];
+  /** Customers whose actual effort the fit used. */
+  samples: number;
+  skipped: RecalibrationSkipped;
+  current_version: number | null;
+  current_weights: Record<string, number>;
+  min_samples: number;
+  /** The portfolio plan that placed customers in waves; null when none has run. */
+  plan_number: number | null;
+  can_apply: boolean;
+  /** Why the proposal cannot be applied, when can_apply is false. */
+  reason: string | null;
+  // Present when can_apply is true:
+  fitted_weights?: Record<string, number>;
+  proposed_weights?: Record<string, number>;
+  /** Share of the fitted weights in the proposal: n ÷ (n + 10). */
+  blend?: number;
+  intercept_hours?: number;
+  fit?: { correlation_before: number | null; correlation_after: number | null };
+  band_changes?: BandChange[];
+  customers_used?: Uuid[];
+  method?: string;
+  /** The stored version, when applied. */
+  version?: MciVersion;
+}
+
+export interface RecalibrationIn {
+  after_wave: string;
+  apply: boolean;
+  reason?: string;
+}
+
+export interface BandContractOut {
+  customer_id: Uuid;
+  band: Band;
+  score: number;
+  weights_version: number;
+  reference: string;
 }

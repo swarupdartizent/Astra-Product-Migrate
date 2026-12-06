@@ -1,11 +1,19 @@
-import { Inbox, Search, ShieldExclamationPoint, UserCheck, X } from 'lucide-react';
+import { Inbox, ListChecks, Search, ShieldExclamationPoint, UserCheck, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useReviewQueue } from '@/api/runtime';
-import type { Project, ReviewFacet, ReviewItem, ReviewQueue } from '@/api/types';
+import type {
+  Project,
+  ReviewBulkOut,
+  ReviewFacet,
+  ReviewItem,
+  ReviewPatternGroup,
+  ReviewQueue,
+} from '@/api/types';
 import { ApiErrorView } from '@/app/ApiErrorView';
 import {
   Badge,
   Button,
+  Callout,
   Card,
   CardHeader,
   EmptyState,
@@ -15,7 +23,9 @@ import {
   Skeleton,
   StatusPill,
   Switch,
+  toast,
 } from '@/ui';
+import { BulkApproveDialog } from './BulkApproveDialog';
 import { useRoleLabel } from '../blueprints/useRoleLabel';
 import { Pager } from '../plan/PlanShared';
 import { reviewStatus } from '../runtime/model';
@@ -23,6 +33,7 @@ import s from '../shared.module.css';
 import {
   activeFilterCount,
   ageOf,
+  bulkResultText,
   complianceInfo,
   formatConfidence,
   humanizeKey,
@@ -69,6 +80,8 @@ export function ReviewWorkbenchTab({ project, search, onSearch }: ReviewWorkbenc
 
   const queue = useReviewQueue(project.id, queueQuery(view));
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [bulk, setBulk] = useState<ReviewPatternGroup | null>(null);
+  const [bulkDone, setBulkDone] = useState<{ title: string; out: ReviewBulkOut } | null>(null);
 
   // Free-text search: typed locally, written to the URL once typing pauses.
   const [text, setText] = useState(view.q ?? '');
@@ -142,8 +155,24 @@ export function ReviewWorkbenchTab({ project, search, onSearch }: ReviewWorkbenc
             groups={queue.data.groups}
             active={view.pattern ?? null}
             onPick={(k) => setFilter({ pattern: k ?? undefined })}
+            onBulk={queue.data.can_decide_any ? setBulk : null}
           />
         ) : null}
+        <div role="status" aria-live="polite" className={bulkDone ? styles.bulkResult : undefined}>
+          {bulkDone ? (
+            <Callout
+              tone="success"
+              title={`Approved together: ${bulkDone.title}`}
+              action={
+                <Button size="sm" variant="ghost" onClick={() => setBulkDone(null)}>
+                  Dismiss
+                </Button>
+              }
+            >
+              {bulkResultText(bulkDone.out)}
+            </Callout>
+          ) : null}
+        </div>
         {queue.isError ? (
           <div style={{ padding: 'var(--space-4)' }}>
             <ApiErrorView
@@ -194,6 +223,18 @@ export function ReviewWorkbenchTab({ project, search, onSearch }: ReviewWorkbenc
         headingRef={headingRef}
         onPattern={(k) => setFilter({ pattern: k })}
       />
+      {bulk ? (
+        <BulkApproveDialog
+          projectId={project.id}
+          group={bulk}
+          onClose={() => setBulk(null)}
+          onDone={(out) => {
+            setBulkDone({ title: bulk.example_title, out });
+            setBulk(null);
+            toast.success(bulkResultText(out));
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -301,19 +342,23 @@ function PatternGroups({
   groups,
   active,
   onPick,
+  onBulk,
 }: {
   groups: ReviewQueue['groups'];
   active: string | null;
   onPick: (key: string | null) => void;
+  /** Null when the caller can decide nothing in this project. */
+  onBulk: ((group: ReviewPatternGroup) => void) | null;
 }) {
   return (
     <section aria-label="Similar items, by pattern">
       <p className={`${s.muted} ${s.xs}`} style={{ padding: 'var(--space-2) var(--space-4) 0' }}>
-        Patterns shared by more than one item. Work a large run pattern by pattern.
+        Patterns shared by more than one item. Work a large run pattern by pattern
+        {onBulk ? ', or approve a pattern’s items together' : ''}.
       </p>
       <ul className={styles.groups}>
         {groups.map((g) => (
-          <li key={g.pattern_key}>
+          <li key={g.pattern_key} className={styles.groupItem}>
             <button
               type="button"
               className={styles.groupButton}
@@ -325,6 +370,17 @@ function PatternGroups({
               <Badge>{g.count}</Badge>
               <span className="sr-only">items with this pattern</span>
             </button>
+            {onBulk ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                leadingIcon={<ListChecks aria-hidden="true" />}
+                aria-label={`Approve together: ${g.example_title}`}
+                onClick={() => onBulk(g)}
+              >
+                Approve together…
+              </Button>
+            ) : null}
           </li>
         ))}
       </ul>

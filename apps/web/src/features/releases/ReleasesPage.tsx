@@ -23,6 +23,7 @@ import {
   Timestamp,
 } from '@/ui';
 import s from '../shared.module.css';
+import { CalibrationSection } from './Calibration';
 import { compareScorecards, GATE_COMMANDS, releaseStatus, RELEASES_PERMISSION } from './model';
 import { RecordReleaseDialog } from './RecordReleaseDialog';
 import styles from './Releases.module.css';
@@ -219,6 +220,8 @@ function ReleasesView({ releaseId: fromUrl, onSelectRelease }: ReleasesPageProps
         ) : null}
 
         <GateExplanation />
+
+        <CalibrationSection />
       </div>
 
       {recording ? (

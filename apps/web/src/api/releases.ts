@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
-import type { ReleaseDetail, ReleaseEvaluation, ReleaseIn, ReleaseList } from './releases-types';
+import type {
+  CalibrationReport,
+  ReleaseDetail,
+  ReleaseEvaluation,
+  ReleaseIn,
+  ReleaseList,
+} from './releases-types';
 
 export const releaseKeys = {
   all: ['releases'] as const,
   list: () => ['releases', 'list'] as const,
   one: (id: string) => ['releases', 'one', id] as const,
+  calibration: () => ['releases', 'calibration'] as const,
 };
 
 /** Release history, newest first (the API returns the latest 100), and whether the caller may record. */
@@ -46,5 +53,13 @@ export function useRecordRelease() {
       qc.setQueryData(releaseKeys.one(r.id), r);
       void qc.invalidateQueries({ queryKey: releaseKeys.list() });
     },
+  });
+}
+
+/** How well each agent's and platform rule's stated confidence matches reviewers' decisions (I14). */
+export function useCalibration() {
+  return useQuery({
+    queryKey: releaseKeys.calibration(),
+    queryFn: ({ signal }) => api.get<CalibrationReport>('/evaluation/calibration', { signal }),
   });
 }

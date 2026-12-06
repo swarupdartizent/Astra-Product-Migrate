@@ -9,6 +9,9 @@ import type {
   ReviewDecideIn,
   ReviewDecideOut,
   ProjectStage,
+  ReviewBulkIn,
+  ReviewBulkOut,
+  ReviewBulkPreview,
   ReviewItem,
   ReviewQueue,
   ReviewQueueQuery,
@@ -25,6 +28,9 @@ export const runtimeKeys = {
   queue: (projectId: string, q: ReviewQueueQuery) =>
     ['runtime', 'reviews', projectId, 'queue', q] as const,
   workbench: (id: string) => ['runtime', 'review', id, 'workbench'] as const,
+  /** Under reviews(projectId): any decision in the project refreshes the bulk preview too. */
+  bulk: (projectId: string, patternKey: string) =>
+    ['runtime', 'reviews', projectId, 'bulk', patternKey] as const,
   stages: (projectId: string) => ['runtime', 'stages', projectId] as const,
 };
 
@@ -139,6 +145,39 @@ export function useAssignReviewer(projectId: string) {
     mutationFn: ({ id, userId }: { id: string; userId: string | null }) =>
       api.put<ReviewItem>(`/review-items/${enc(id)}/reviewer`, { user_id: userId }),
     onSuccess: (_item, { id }) => inv(id),
+  });
+}
+
+/**
+ * What a bulk approval of one evidence pattern would cover for the caller (I14): the eligible
+ * items, the items left out with the reason, and the options they all share. Always read fresh:
+ * the reviewer approves exactly what they saw.
+ */
+export function useReviewBulkPreview(projectId: string, patternKey: string | null) {
+  return useQuery({
+    queryKey: runtimeKeys.bulk(projectId, patternKey ?? ''),
+    queryFn: ({ signal }) =>
+      api.get<ReviewBulkPreview>(
+        withQuery(`/projects/${enc(projectId)}/review-bulk`, { pattern_key: patternKey ?? '' }),
+        { signal },
+      ),
+    enabled: patternKey !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** Approves the listed items with one option and one reason; all or nothing. */
+export function useBulkApprove(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ReviewBulkIn) =>
+      api.post<ReviewBulkOut>(`/projects/${enc(projectId)}/review-bulk`, body),
+    onSuccess: (_out, body) =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: runtimeKeys.reviews(projectId) }),
+        ...body.item_ids.map((id) => qc.invalidateQueries({ queryKey: runtimeKeys.workbench(id) })),
+      ]),
   });
 }
 

@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { useProgrammeView } from '@/api/programmes';
 import type { ProgrammeDetail, ViewCustomer } from '@/api/programmes-types';
 import { ApiErrorView } from '@/app/ApiErrorView';
@@ -170,6 +171,11 @@ function CustomerRow({ c, onOpen }: { c: ViewCustomer; onOpen: (id: string) => v
         <span className={s.row}>
           <StatusPill tone={band.tone}>{band.label}</StatusPill>
           {c.score !== null ? <span className={styles.num}>{fmt(c.score)}</span> : null}
+          {c.band_contracted ? (
+            <Badge tone="neutral" icon={<Lock aria-hidden="true" />}>
+              Contracted
+            </Badge>
+          ) : null}
         </span>
       </td>
       <td>

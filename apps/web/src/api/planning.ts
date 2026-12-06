@@ -11,6 +11,7 @@ import type {
   CutoverOption,
   DependencyView,
   Disposition,
+  EstimateAccuracy,
   Estimates,
   GapIn,
   GapPatch,
@@ -60,6 +61,7 @@ export const planKeys = {
   baselines: (id: string) => ['plan', id, 'baselines'] as const,
   diff: (id: string, baselineId: string) => ['plan', id, 'diff', baselineId] as const,
   gaps: (id: string) => ['plan', id, 'gaps'] as const,
+  accuracy: (id: string) => ['plan', id, 'estimate-accuracy'] as const,
   vendorChanges: (programmeId: string) => ['plan', 'vendor-changes', programmeId] as const,
   presales: ['presales'] as const,
   presalesOne: (id: string) => ['presales', id] as const,
@@ -393,6 +395,18 @@ export function useImportActuals(projectId: string) {
     mutationFn: (body: { filename: string; content_base64: string }) =>
       api.post<ActualsResult>(`${base(projectId)}/actuals`, body),
     onSuccess: inv,
+  });
+}
+
+/**
+ * Estimate error per wave from imported actual effort, the trend and the calibration factors
+ * later estimates use (I14). Under planKeys.project, so an actuals import refreshes it.
+ */
+export function useEstimateAccuracy(projectId: string) {
+  return useQuery({
+    queryKey: planKeys.accuracy(projectId),
+    queryFn: ({ signal }) =>
+      api.get<EstimateAccuracy>(`${base(projectId)}/estimate-accuracy`, { signal }),
   });
 }
 

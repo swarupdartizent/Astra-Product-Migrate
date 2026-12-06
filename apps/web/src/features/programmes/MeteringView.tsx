@@ -1,10 +1,11 @@
-import { Download } from 'lucide-react';
+import { Download, Lock } from 'lucide-react';
 import { saveBlob } from '@/api/client';
 import { useGateEvidenceCsv, useMetering } from '@/api/programmes';
 import type { ProgrammeDetail } from '@/api/programmes-types';
 import { ApiErrorView } from '@/app/ApiErrorView';
 import { FormError } from '@/app/FormError';
 import {
+  Badge,
   Button,
   Card,
   CardBody,
@@ -111,6 +112,11 @@ export function MeteringView({ programme }: { programme: ProgrammeDetail }) {
                         </StatusPill>
                         {c.score !== null ? (
                           <span className={styles.num}>{fmt(c.score)}</span>
+                        ) : null}
+                        {c.band_contracted ? (
+                          <Badge tone="neutral" icon={<Lock aria-hidden="true" />}>
+                            Contracted
+                          </Badge>
                         ) : null}
                       </span>
                     </td>

@@ -21,6 +21,7 @@ import {
 } from '@/ui';
 import s from '../shared.module.css';
 import styles from '../discovery/Discovery.module.css';
+import { AccuracyView } from './AccuracyView';
 import { BaselinesView } from './BaselinesView';
 import { ControlsView } from './ControlsView';
 import { CutoverView } from './CutoverView';
@@ -100,6 +101,9 @@ export function PlanTab({
       </TabPanel>
       <TabPanel value="baselines">
         <BaselinesView project={project} canManage={canManage} canApprove={canApprove} />
+      </TabPanel>
+      <TabPanel value="accuracy">
+        <AccuracyView project={project} onSection={setSection} />
       </TabPanel>
       <TabPanel value="gaps">
         <GapsView project={project} />

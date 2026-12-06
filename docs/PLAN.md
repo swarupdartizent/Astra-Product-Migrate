@@ -188,7 +188,7 @@ R2 (20 stories) is I14 to I17. R3 and R4 stories (6) follow.
 | API gaps from the I13 screens: the evaluation preview does not return the baseline's measures (the page reads the latest released record); the release list has no paging beyond 100; the evaluation runs synchronously | Next release-gate update |
 | Calibration needs decided items with a recorded suggestion: items raised before I14 by agents carry no suggestion and count as unscored; sources with fewer than 20 scored items are marked as too few to trust | With delivered work |
 | Actual effort imported before I14 has no factor, planned range or wave: those rows count as uncalibrated and not in a wave | Not planned (development data only) |
-| I14 screens are not built yet | I14 (screens) |
+| I14 screens are verified by unit tests and end-to-end tests (with accessibility checks) against recorded API responses, not yet signed in on the live stack | Next demo |
 | On this development machine the full web unit run needs `--maxWorkers=2`; with more workers some test files fail to start for lack of processes | Local machine |
 | OpenAPI does not yet describe the bearer scheme, problem+json errors, non-JSON export responses or status enums | I2 |
 | `/users` has no paging and no single-user endpoint | I12 (programme scale) |

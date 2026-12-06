@@ -1227,6 +1227,47 @@ export interface ReviewQueue {
   can_decide_any: boolean;
 }
 
+// ---- bulk approval (I14, E16.F1.S5): api/routes/review.py BulkPreviewOut, BulkIn, BulkOut ----
+
+export interface ReviewBulkExcluded {
+  item: ReviewItem;
+  /** Why the item must be decided on its own (compliance-critical, not the caller's to decide, …). */
+  reason: string;
+}
+
+export interface ReviewBulkPreview {
+  pattern_key: string;
+  /** Open items of the pattern the caller can approve together, highest priority first. */
+  eligible: ReviewItem[];
+  excluded: ReviewBulkExcluded[];
+  /** Options every eligible item has. */
+  options: string[];
+  /** Item id → the option its first approver chose (two-person items): approve that option. */
+  first_approver_options: Record<Uuid, string>;
+  can_bulk: boolean;
+  /** Why a bulk approval is not possible, when can_bulk is false. */
+  reason: string | null;
+  max_items: number;
+}
+
+export interface ReviewBulkIn {
+  pattern_key: string;
+  option: string;
+  /** The reason, recorded on every item (10 characters or more). */
+  note: string;
+  /** Exactly the items the reviewer saw and kept checked (2 to max_items). */
+  item_ids: Uuid[];
+}
+
+export interface ReviewBulkOut {
+  batch_id: Uuid;
+  items: number;
+  /** Items resolved as approved. */
+  approved: number;
+  /** Two-person items that now wait for a second approver. */
+  approval_recorded: number;
+}
+
 export type ReviewSamples =
   | {
       type: 'code';
