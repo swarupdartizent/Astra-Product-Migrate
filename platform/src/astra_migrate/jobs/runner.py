@@ -114,6 +114,7 @@ def _ensure_handlers() -> None:
     from astra_migrate import programme as _programme_jobs  # noqa: F401
     from astra_migrate.adapters import jobs as _adapter_jobs  # noqa: F401
     from astra_migrate.adapters import target as _target_jobs  # noqa: F401
+    from astra_migrate.agentification import service as _worker_jobs  # noqa: F401
     from astra_migrate.agents import jobs as _agent_jobs  # noqa: F401
     from astra_migrate.conversion import jobs as _conversion_jobs  # noqa: F401
     from astra_migrate.delta import jobs as _delta_jobs  # noqa: F401

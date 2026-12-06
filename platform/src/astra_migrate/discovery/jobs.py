@@ -23,6 +23,7 @@ from astra_migrate.db.models import (
     CoverageReport,
     DiscoveryRun,
     Job,
+    ProcessLogImport,
     ProjectBaseline,
     SourceConnection,
     TargetBaseline,
@@ -137,6 +138,9 @@ def run_discovery(ctx: JobContext) -> dict[str, Any]:
         except SecretError as e:
             raise _fail(run_id, "failed", f"The connection's password reference cannot be read: {e}") from e
         imports = [i.id for i in s.scalars(select(ActivityImport).where(ActivityImport.connection_id == conn.id))]
+        plogs = list(s.scalars(select(ProcessLogImport).where(ProcessLogImport.connection_id == conn.id)))
+        process = ({"processes": len({x for i in plogs for x in i.processes}), "cases": sum(i.cases for i in plogs),
+                    "imports": len(plogs)} if plogs else None)
         pin = s.get(ProjectBaseline, run.project_id)
         baseline = s.get(TargetBaseline, pin.baseline_id) if pin else None
         baseline_tables = {o["name"] for o in (baseline.content.get("objects", []) if baseline else [])
@@ -155,7 +159,7 @@ def run_discovery(ctx: JobContext) -> dict[str, Any]:
         raise _fail(run_id, "failed", str(e)) from e
     try:
         d = pipeline.run(sess, content, check_summary, events, as_of.replace(tzinfo=None), window_days=window,
-                         bindings=bindings, baseline_tables=baseline_tables, say=ctx.progress)
+                         bindings=bindings, baseline_tables=baseline_tables, process=process, say=ctx.progress)
     except EngineError as e:
         raise _fail(run_id, "failed", str(e)) from e
     finally:

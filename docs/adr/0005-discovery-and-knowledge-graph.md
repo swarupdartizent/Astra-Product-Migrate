@@ -35,4 +35,5 @@ Astra RE Harness is not available to this platform, and agent features need a mo
   Harness later; the current reader reports what it cannot see.
 - Interfaces that do not appear in the imported records and leave no trace in code or configuration are missed;
   the coverage report states how many days of evidence it had.
-- Process mining (DS-04) and agentification candidates are not started; the coverage report shows them as gaps.
+- Process mining (DS-04) and agentification candidates came in I15 (ADR 0014); until a connection has a process log,
+  the coverage report shows them as gaps.

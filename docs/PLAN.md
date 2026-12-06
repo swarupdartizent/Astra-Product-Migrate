@@ -129,7 +129,6 @@ R2 (20 stories) is I14 to I17. R3 and R4 stories (6) follow.
 | Ontology embeddings are lexical (no meaning beyond shared wording); a model-based embedder can replace them | Later |
 | Dependencies hidden in dynamic SQL are reported as interface rules, not resolved; resolving them needs the Code Reader agent or the RE Harness | Agents (model key) |
 | Discovery agents (Metadata Harvester, Profiler, Code Reader, Process Miner) are not registered yet; the deterministic engines run without them | Needs a model key |
-| Process mining (DS-04) and agentification candidates are not started; coverage reports show them as gaps | Agentification increment |
 | Screens are not linked to rules: no adapter supplies screen metadata yet | With a real estate |
 | Server-wide usage statistics (index usage, sessions) are not read; usage comes from imported records | Later |
 | API gaps from the I5 screens: untyped discovery result schemas, no `can_start`/`can_waive` hints, results refused for runs that failed late, no single coverage-report GET, graph edge paging and filtered counts, no delete for activity imports (not taken up in I6, I7 or I8) | I9 |
@@ -189,6 +188,9 @@ R2 (20 stories) is I14 to I17. R3 and R4 stories (6) follow.
 | Calibration needs decided items with a recorded suggestion: items raised before I14 by agents carry no suggestion and count as unscored; sources with fewer than 20 scored items are marked as too few to trust | With delivered work |
 | Actual effort imported before I14 has no factor, planned range or wave: those rows count as uncalibrated and not in a wave | Not planned (development data only) |
 | I14 screens are verified by unit tests and end-to-end tests (with accessibility checks) against recorded API responses, not yet signed in on the live stack | Next demo |
+| I15 screens are not built yet | I15 (screens) |
+| Candidate thresholds are starting values, not fitted to outcomes; the risk factor uses rework only, and the design's AI risk record sets the risk class | With delivered workers |
+| The test range proves behaviour on the customer's scenarios only, and runs them one after another; a worker that stops reading its control endpoint cannot be rolled back by the platform (the worker page flags it) | By design (ADR 0014) |
 | On this development machine the full web unit run needs `--maxWorkers=2`; with more workers some test files fail to start for lack of processes | Local machine |
 | OpenAPI does not yet describe the bearer scheme, problem+json errors, non-JSON export responses or status enums | I2 |
 | `/users` has no paging and no single-user endpoint | I12 (programme scale) |

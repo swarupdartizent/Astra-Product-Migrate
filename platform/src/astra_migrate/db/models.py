@@ -1496,3 +1496,138 @@ class Release(Base):
     reason: Mapped[str] = mapped_column(Text)
     recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ------------------------------------------------------------------ agentification (I15)
+
+class ProcessLogImport(Base):
+    """A file of process events (workflow history, tasks, tickets) imported for a source connection (E08.F2.S4).
+    The events stay in the tenant database."""
+
+    __tablename__ = "process_log_imports"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"))
+    connection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_connections.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(255))
+    sha256: Mapped[str] = mapped_column(String(64))
+    records: Mapped[int] = mapped_column(Integer)
+    cases: Mapped[int] = mapped_column(Integer)
+    processes: Mapped[list[str]] = mapped_column(JSONB)
+    first_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DigitalWorker(Base):
+    """A Digital Worker designed for one workflow (E20). The worker runs in the customer's estate; the platform
+    holds its design, certificates, autonomy level and alerts. `token_hash` is the SHA-256 of the worker's
+    production token, which is shown once at release."""
+
+    __tablename__ = "digital_workers"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    process: Mapped[str] = mapped_column(String(300))
+    candidate: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(20), default="draft")
+    autonomy_level: Mapped[int | None] = mapped_column(Integer)
+    confirmed_level: Mapped[int | None] = mapped_column(Integer)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    endpoint_url: Mapped[str | None] = mapped_column(String(500))
+    endpoint_secret: Mapped[str | None] = mapped_column(String(300))
+    token_hash: Mapped[str | None] = mapped_column(String(64))
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                 onupdate=func.now())
+
+
+class WorkerDesign(Base):
+    """One version of a Digital Worker's design (append-only)."""
+
+    __tablename__ = "worker_designs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("digital_workers.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    outcome_contract: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    guardrails: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    autonomy: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    risk_record: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    complete: Mapped[bool] = mapped_column(Boolean)
+    digest: Mapped[str] = mapped_column(String(64))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WorkerDesignApproval(Base):
+    """Approval of a complete design by someone other than its author (enforced in the database)."""
+
+    __tablename__ = "worker_design_approvals"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    design_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("worker_designs.id", ondelete="CASCADE"), unique=True)
+    approved_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WorkerCertificate(Base):
+    """A signed test range certificate: one passing run, bound to the design version and the scenario set."""
+
+    __tablename__ = "worker_certificates"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("digital_workers.id", ondelete="CASCADE"))
+    design_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("worker_designs.id"))
+    design_digest: Mapped[str] = mapped_column(String(64))
+    run_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True)
+    scenario_digest: Mapped[str] = mapped_column(String(64))
+    max_level: Mapped[int] = mapped_column(Integer)
+    summary: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    signature: Mapped[str] = mapped_column(Text)
+    key_version: Mapped[int] = mapped_column(Integer)
+    issued_for: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WorkerAutonomyChange(Base):
+    """Every change of a worker's autonomy level (append-only): release, raise, rollback, automatic rollback."""
+
+    __tablename__ = "worker_autonomy_changes"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("digital_workers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    from_level: Mapped[int | None] = mapped_column(Integer)
+    to_level: Mapped[int] = mapped_column(Integer)
+    certificate_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("worker_certificates.id"))
+    reason: Mapped[str] = mapped_column(Text)
+    changed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WorkerAlert(Base):
+    """An alert to a worker's named owner: a guardrail breach, drift of a contract measure, or an override or
+    error rate above its limit. One open alert per worker, kind and key."""
+
+    __tablename__ = "worker_alerts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    worker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("digital_workers.id", ondelete="CASCADE"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(30))
+    key: Mapped[str] = mapped_column(String(120))
+    message: Mapped[str] = mapped_column(Text)
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    acknowledged_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

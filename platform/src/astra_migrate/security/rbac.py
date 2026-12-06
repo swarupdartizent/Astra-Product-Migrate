@@ -52,6 +52,10 @@ class P(StrEnum):
     GOLDEN_RUN = "golden:run"
     PRESALES = "presales:estimate"
     PLAN_APPROVE = "plan:approve"
+    WORKER_DESIGN = "worker:design"
+    WORKER_APPROVE = "worker:approve"
+    WORKER_TEST = "worker:test"
+    WORKER_OPERATE = "worker:operate"
 
 
 @dataclass(frozen=True)
@@ -95,19 +99,21 @@ ROLES: dict[str, RoleDef] = {r.key: r for r in [
     _r("migration_lead", "Migration lead", "Runs a customer migration from set-up to sign-off.",
        {P.TENANT_READ, P.ACCESS_READ, P.SECRETS_READ, P.SECRETS_MANAGE, P.AUDIT_READ, P.OBSERVABILITY_READ,
         P.PROJECT_CREATE, P.BLUEPRINT_EDIT, P.BLUEPRINT_APPROVE, P.DECIDE_CONFLICT, P.AGENT_RUN, P.AGENT_PIN,
-        P.REVIEW_RESOLVE, P.STAGE_MANAGE, P.SOURCE_MANAGE, P.TARGET_LOAD, P.PRESALES, P.PLAN_APPROVE}),
+        P.REVIEW_RESOLVE, P.STAGE_MANAGE, P.SOURCE_MANAGE, P.TARGET_LOAD, P.PRESALES, P.PLAN_APPROVE,
+        P.WORKER_DESIGN, P.WORKER_APPROVE, P.WORKER_TEST, P.WORKER_OPERATE}),
     _r("data_sme", "Data subject expert", "Reviews data, mappings, code lists and data quality.",
        {P.TENANT_READ, P.REVIEW_RESOLVE, P.SOURCE_MANAGE}),
     _r("solution_architect", "Solution architect", "Owns target design, customizations, integrations and gaps.",
        {P.TENANT_READ, P.SECRETS_READ, P.BLUEPRINT_EDIT, P.REVIEW_RESOLVE, P.SOURCE_MANAGE, P.TRAP_CURATE,
-        P.BASELINE_MANAGE}),
+        P.BASELINE_MANAGE, P.WORKER_DESIGN}),
     _r("customer_data_owner", "Customer data owner", "Makes business data decisions and signs off reconciliation.",
-       {P.TENANT_READ, P.AUDIT_READ, P.BLUEPRINT_APPROVE, P.REVIEW_RESOLVE, P.PLAN_APPROVE}, {"tenant", "project"}),
+       {P.TENANT_READ, P.AUDIT_READ, P.BLUEPRINT_APPROVE, P.REVIEW_RESOLVE, P.PLAN_APPROVE, P.WORKER_APPROVE},
+       {"tenant", "project"}),
     _r("customer_it_security_lead", "Customer IT security lead", "Owns the customer's security set-up.",
        {P.TENANT_READ, P.TENANT_POLICY, P.ACCESS_READ, P.AUDIT_READ, P.AUDIT_EXPORT, P.SECRETS_READ,
-        P.SECRETS_MANAGE, P.APPROVE_LOOSENING, P.REVIEW_RESOLVE}, {"tenant"}),
+        P.SECRETS_MANAGE, P.APPROVE_LOOSENING, P.REVIEW_RESOLVE, P.WORKER_APPROVE}, {"tenant"}),
     _r("customer_operations_manager", "Operations manager (customer)", "Owns Digital Workers in production.",
-       {P.TENANT_READ}, {"tenant", "project"}),
+       {P.TENANT_READ, P.WORKER_OPERATE}, {"tenant", "project"}),
     _r("sales_engineer", "Sales engineer", "Runs pre-sales estimates and fleet scans.",
        {P.TENANT_READ, P.PRESALES}, {"platform", "programme", "partner"}),
     _r("commercial_manager", "Commercial manager", "Prices work and tracks milestone billing.",
@@ -115,7 +121,7 @@ ROLES: dict[str, RoleDef] = {r.key: r for r in [
     _r("reviewer", "Reviewer", "Approves, rejects or changes proposals in the review workbench.",
        {P.TENANT_READ, P.REVIEW_RESOLVE}),
     _r("test_engineer", "Test engineer", "Owns tests, parity checks and golden datasets.",
-       {P.TENANT_READ, P.REVIEW_RESOLVE, P.GOLDEN_RUN}),
+       {P.TENANT_READ, P.REVIEW_RESOLVE, P.GOLDEN_RUN, P.WORKER_TEST}),
 ]}
 
 ADMIN_ROLE = "platform_admin"

@@ -58,7 +58,8 @@ class Discovery:
 
 def run(sess: Session, content: SourceAdapterContent, check: dict[str, Any], events: list[Event], as_of: datetime,
         *, window_days: int = usage.DEFAULT_WINDOW_DAYS, bindings: dict[str, str] | None = None,
-        baseline_tables: set[str] | None = None, say: Callable[[int, str], None] | None = None) -> Discovery:
+        baseline_tables: set[str] | None = None, process: dict[str, int] | None = None,
+        say: Callable[[int, str], None] | None = None) -> Discovery:
     say = say or (lambda _p, _m: None)
     phases: dict[str, Phase] = {}
 
@@ -124,7 +125,7 @@ def run(sess: Session, content: SourceAdapterContent, check: dict[str, Any], eve
 
     say(94, "Building the knowledge graph")
     graph = build_graph(meta, dd, prof, use, rules, interfaces, cfg, docs, check, bindings or {}, baseline_tables)
-    streams, gaps = coverage(phases, meta, use, interfaces, rules, cfg, check, window_days)
+    streams, gaps = coverage(phases, meta, use, interfaces, rules, cfg, check, window_days, process)
     return Discovery(phases, meta, dd, prof, use, rules, interfaces, cfg, diff, docs, graph, streams, gaps)
 
 
@@ -222,7 +223,7 @@ def build_graph(meta: source.MetadataResult, dd: dictionary.DataDictionary, prof
 
 def coverage(phases: dict[str, Phase], meta: source.MetadataResult, use: usage.UsageResult,
              interfaces: list[usage.Interface], rules: list[codereader.Rule], cfg: configuration.ConfigResult,
-             check: dict[str, Any], window_days: int
+             check: dict[str, Any], window_days: int, process: dict[str, int] | None = None
              ) -> tuple[list[dict[str, Any]], list[Gap]]:
     gaps: list[Gap] = []
 
@@ -261,9 +262,10 @@ def coverage(phases: dict[str, Phase], meta: source.MetadataResult, use: usage.U
         gap("users_security", "blocking", "profiles", "Security profiles were not read.")
     if use.evidence_days == 0:
         gap("users_security", "warning", "logins", "Database logins in use are unknown without activity records.")
-    gap("process", "warning", "logs", "Process logs (workflow history, tickets) are not imported yet.")
-    gap("agentification", "warning", "candidates",
-        "Agentification candidates are ranked from process mining, which is not run yet.")
+    if not process:
+        gap("process", "warning", "logs", "Process logs (workflow history, tickets) are not imported yet.")
+        gap("agentification", "warning", "candidates",
+            "Agentification candidates are ranked from process logs, which are not imported yet.")
     if not check.get("engine_version"):
         gap("platform", "blocking", "engine", "The source engine and version are unknown.")
 
@@ -278,7 +280,7 @@ def coverage(phases: dict[str, Phase], meta: source.MetadataResult, use: usage.U
                          "evidence_days": use.evidence_days},
         "reports": {"report_tools": len(reports), "views": by_type.get("view", 0)},
         "users_security": {"security_profiles": by_type.get("security_profile", 0)},
-        "process": {}, "agentification": {},
+        "process": dict(process or {}), "agentification": {"workflows": (process or {}).get("processes", 0)},
         "platform": {"engine": check.get("engine"), "version": check.get("engine_version")},
     }
     streams = []

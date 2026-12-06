@@ -15,6 +15,7 @@ from astra_migrate.api import errors
 from astra_migrate.api.routes import (
     access,
     adapters,
+    agentification,
     agents,
     core,
     design,
@@ -75,7 +76,7 @@ def create_app() -> FastAPI:
     for r in (core.router, tenants.router, access.router, secrets_audit_obs.router, packs.router, projects.router,
               jobs.router, models.router, agents.router, runtime.router, adapters.router, targets.router,
               ontology.router, discovery.router, upgrade.router, planning.router, review.router,
-              design.router, loads.router, gates.router,
+              design.router, loads.router, gates.router, agentification.router,
               programmes.router, releases.router):
         app.include_router(r, prefix=API_PREFIX)
 
