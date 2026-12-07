@@ -8,6 +8,7 @@ export const TENANT_TABS = [
   'overview',
   'projects',
   'policy',
+  'sharing',
   'secrets',
   'sources',
   'targets',

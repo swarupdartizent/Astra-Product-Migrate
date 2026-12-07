@@ -2,6 +2,7 @@ import type { LinkProps } from '@tanstack/react-router';
 import {
   Activity,
   Calculator,
+  ClipboardCheck,
   Database,
   FlaskConical,
   Network,
@@ -147,6 +148,17 @@ export const navItems: readonly NavItem[] = [
     permission: null,
     group: 'configuration',
     keywords: ['concepts', 'glossary', 'domain', 'bindings', 'rules'],
+  },
+  {
+    id: 'curation',
+    to: '/curation',
+    label: 'Curation',
+    description:
+      'Decide proposed changes to domain packs, and check batches of anonymised patterns before they are shared.',
+    icon: ClipboardCheck,
+    permission: ['ontology:curate', 'memory:curate'],
+    group: 'configuration',
+    keywords: ['ontology', 'proposals', 'shared memory', 'patterns', 'curator', 'batches'],
   },
   {
     id: 'templates',

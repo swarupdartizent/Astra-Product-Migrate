@@ -1,6 +1,7 @@
 import { isAgentificationSection, type AgentificationSection } from '../agentification/model';
 import { isDesignSection, type DesignSection } from '../design/model';
 import { isGatesSection, type GatesSection } from '../gates/model';
+import { isLearningSection, type LearningSection } from '../learning/model';
 import { isLoadsSection, type LoadsSection } from '../loads/model';
 import { PLAN_SECTIONS, type PlanSection } from '../plan/model';
 import { parseReviewSearch, type ReviewSearch } from '../review/model';
@@ -22,6 +23,7 @@ export const PROJECT_TABS = [
   'loads',
   'gates',
   'agentification',
+  'learning',
 ] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
@@ -35,7 +37,13 @@ export type ProjectTab = (typeof PROJECT_TABS)[number];
 export interface ProjectSearch extends ReviewSearch {
   tab?: ProjectTab;
   version?: number;
-  section?: PlanSection | DesignSection | LoadsSection | GatesSection | AgentificationSection;
+  section?:
+    | PlanSection
+    | DesignSection
+    | LoadsSection
+    | GatesSection
+    | AgentificationSection
+    | LearningSection;
   /** Design tab: the selected register item's key (within `section`). */
   key?: string;
   run?: string;
@@ -77,6 +85,7 @@ export function parseProjectSearch(raw: Record<string, unknown>): ProjectSearch 
   if (out.tab === 'agentification' && isAgentificationSection(raw.section)) {
     out.section = raw.section;
   }
+  if (out.tab === 'learning' && isLearningSection(raw.section)) out.section = raw.section;
   if (out.tab === 'gates') {
     const gate = str(raw.gate);
     if (gate) out.gate = gate;

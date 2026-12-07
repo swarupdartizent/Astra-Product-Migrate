@@ -1,4 +1,4 @@
-import { FileCode, ListChecks, Save } from 'lucide-react';
+import { FileCode, ListChecks, Save, Wand2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { convertBlueprint, useBlueprintValidation, useSaveVersion } from '@/api/blueprints';
 import { isApiError } from '@/api/errors';
@@ -22,6 +22,7 @@ import {
   toast,
 } from '@/ui';
 import s from '../shared.module.css';
+import { BlueprintAssistant } from '../learning/BlueprintAssistant';
 import { CompositionView } from '../packs/CompositionView';
 import { BlueprintForm } from './BlueprintForm';
 import { emptyBlueprint, fieldId, groupIssues, pathCandidates, type Content } from './model';
@@ -53,6 +54,7 @@ export function BlueprintEditor({ project, base, onSaved }: BlueprintEditorProps
   const [converting, setConverting] = useState(false);
   const [convertError, setConvertError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
+  const [assisting, setAssisting] = useState(false);
   // Empty fields show their inline error only once the user edits them, opens them from the problem list, or saves.
   const [revealed, setRevealed] = useState<ReadonlySet<string> | 'all'>(() => new Set());
   const yamlRef = useRef<HTMLTextAreaElement>(null);
@@ -143,6 +145,15 @@ export function BlueprintEditor({ project, base, onSaved }: BlueprintEditorProps
             )}
             {canEdit ? (
               <Button
+                variant="secondary"
+                leadingIcon={<Wand2 aria-hidden="true" />}
+                onClick={() => setAssisting(true)}
+              >
+                Blueprint assistant
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <Button
                 variant="primary"
                 leadingIcon={<Save aria-hidden="true" />}
                 disabled={!dirty && base !== null}
@@ -223,6 +234,24 @@ export function BlueprintEditor({ project, base, onSaved }: BlueprintEditorProps
           onIssue={focusIssue}
         />
       </aside>
+
+      {canEdit ? (
+        <BlueprintAssistant
+          project={project}
+          open={assisting}
+          onOpenChange={setAssisting}
+          editorDirty={dirty}
+          onUse={(yaml) => {
+            // The draft goes into the file view as is; the person reviews and saves it.
+            setYamlText(yaml);
+            setConvertError(null);
+            setMode('yaml');
+            toast.success('Draft placed in the editor', {
+              description: 'Nothing is saved yet. Review it, then save a version.',
+            });
+          }}
+        />
+      ) : null}
 
       {saving ? (
         <SaveDialog

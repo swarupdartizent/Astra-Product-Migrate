@@ -31,6 +31,8 @@ import { AdapterRunPage } from '@/features/sources/AdapterRunPage';
 import { parseWorkerSearch, type WorkerSearch } from '@/features/agentification/model';
 import { WorkerPage } from '@/features/agentification/WorkerPage';
 import { DiscoveryRunPage } from '@/features/discovery/DiscoveryRunPage';
+import { CurationPage } from '@/features/learning/CurationPage';
+import { parseCurationSearch, type CurationSearch } from '@/features/learning/model';
 import { PresalesPage } from '@/features/presales/PresalesPage';
 import { RUN_TABS, type RunTab } from '@/features/discovery/model';
 import { ModelsPage } from '@/features/models/ModelsPage';
@@ -436,6 +438,22 @@ const workerRoute = createRoute({
   },
 });
 
+const curationRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/curation',
+  validateSearch: (search: Record<string, unknown>): CurationSearch => parseCurationSearch(search),
+  component: function CurationRoute() {
+    const search = curationRoute.useSearch();
+    const navigate = curationRoute.useNavigate();
+    return (
+      <CurationPage
+        search={search}
+        onSearch={(next, replace) => void navigate({ search: next, replace })}
+      />
+    );
+  },
+});
+
 const presalesRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/presales',
@@ -481,6 +499,7 @@ export const routeTree = rootRoute.addChildren([
     discoveryRunRoute,
     presalesRoute,
     workerRoute,
+    curationRoute,
   ]),
 ]);
 

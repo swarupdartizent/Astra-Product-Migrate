@@ -30,6 +30,8 @@ import { ChecklistTab } from '../checklist/ChecklistTab';
 import { PlanTab } from '../plan/PlanTab';
 import { AgentificationTab } from '../agentification/AgentificationTab';
 import { isAgentificationSection, type AgentificationSection } from '../agentification/model';
+import { LearningTab } from '../learning/LearningTab';
+import { isLearningSection, type LearningSection } from '../learning/model';
 
 export interface ProjectPageProps {
   projectId: string;
@@ -141,6 +143,13 @@ function ProjectWorkspace({ project, search }: { project: Project; search: Proje
       search: { tab: 'agentification', section },
       replace: true,
     });
+  const goLearning = (section: LearningSection) =>
+    void navigate({
+      to: '/projects/$projectId',
+      params: { projectId: project.id },
+      search: { tab: 'learning', section },
+      replace: true,
+    });
   const planSection = PLAN_SECTIONS.includes(search.section as PlanSection)
     ? (search.section as PlanSection)
     : 'overview';
@@ -194,6 +203,7 @@ function ProjectWorkspace({ project, search }: { project: Project; search: Proje
           <Tab value="loads">Loads and validation</Tab>
           <Tab value="gates">Gates and proof</Tab>
           <Tab value="agentification">Agentification</Tab>
+          <Tab value="learning">Learning</Tab>
         </TabsList>
         <TabPanel value="editor">
           {latest && base.isPending ? (
@@ -296,6 +306,13 @@ function ProjectWorkspace({ project, search }: { project: Project; search: Proje
             project={project}
             section={isAgentificationSection(search.section) ? search.section : 'workflows'}
             onSection={goAgentification}
+          />
+        </TabPanel>
+        <TabPanel value="learning">
+          <LearningTab
+            project={project}
+            section={isLearningSection(search.section) ? search.section : 'skills'}
+            onSection={goLearning}
           />
         </TabPanel>
       </Tabs>

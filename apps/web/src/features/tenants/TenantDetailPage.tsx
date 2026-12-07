@@ -15,6 +15,7 @@ import { RegionTab } from './RegionTab';
 import { SecretsTab } from './SecretsTab';
 import { SourcesTab } from '../sources/SourcesTab';
 import { TargetsTab } from '../sources/TargetsTab';
+import { SharingAgreementTab } from '../learning/SharingAgreementTab';
 import { TenantStatusPill } from './TenantStatusPill';
 
 export interface TenantDetailPageProps {
@@ -125,6 +126,7 @@ function TenantDetail({ tenantId, tab }: TenantDetailPageProps) {
           <Tab value="overview">Overview</Tab>
           <Tab value="projects">Projects</Tab>
           <Tab value="policy">Security policy</Tab>
+          <Tab value="sharing">Sharing contract</Tab>
           {showSecrets ? <Tab value="secrets">Connector secrets</Tab> : null}
           <Tab value="sources">Sources</Tab>
           <Tab value="targets">Targets</Tab>
@@ -139,6 +141,9 @@ function TenantDetail({ tenantId, tab }: TenantDetailPageProps) {
         </TabPanel>
         <TabPanel value="policy">
           <PolicyTab tenant={t} />
+        </TabPanel>
+        <TabPanel value="sharing">
+          <SharingAgreementTab tenant={t} />
         </TabPanel>
         {showSecrets ? (
           <TabPanel value="secrets">
