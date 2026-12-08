@@ -33,6 +33,7 @@ RUN = uuid.uuid4().hex[:6]
 DOMAIN = f"fixture-commerce-{RUN}"
 ADAPTER = f"fixture-shop-source-{RUN}"
 TARGET = f"fixture-shop-target-{RUN}"
+LTARGET = f"fixture-loads-target-{RUN}"
 
 # ------------------------------------------------------------------ fixture packs
 
@@ -508,16 +509,20 @@ def test_loads_go_through_the_api_with_rate_limits_and_every_call_logged(client:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         port = srv.server_port
-        assert client.post("/api/v1/packs", headers=admin, json=bundle(target_manifest(port))).status_code == 201
-        assert client.post(f"/api/v1/packs/{TARGET}/1.0.0/publish", headers=admin).status_code == 200
-        comp = client.post("/api/v1/packs/compose", headers=admin, json={"packs": [f"{TARGET}@1.0.0"]}).json()
+        # Its own pack: the shared fixture target is published by other tests with no live port.
+        m = target_manifest(port)
+        m["name"] = LTARGET
+        assert client.post("/api/v1/packs", headers=admin, json=bundle(m)).status_code == 201
+        published = client.post(f"/api/v1/packs/{LTARGET}/1.0.0/publish", headers=admin)
+        assert published.status_code == 200, published.text
+        comp = client.post("/api/v1/packs/compose", headers=admin, json={"packs": [f"{LTARGET}@1.0.0"]}).json()
         assert any(r["id"] == "TGT-FXT-NO-DB" and "recorded 2026-11-18" in r["sources"][0]["reference"]
                    for r in comp["rules"])
         tenant = tenant_factory()
         client.post(f"/api/v1/tenants/{tenant['id']}/secrets", headers=admin,
                     json={"name": "fx-target-secret", "description": "test", "value": "s3cret-for-test"})
         tc = client.post(f"/api/v1/tenants/{tenant['id']}/target-connections", headers=admin, json={
-            "name": "fx-target", "adapter": f"{TARGET}@1.0.0", "base_url": f"http://127.0.0.1:{port}",
+            "name": "fx-target", "adapter": f"{LTARGET}@1.0.0", "base_url": f"http://127.0.0.1:{port}",
             "client_id": "astra", "client_secret_ref": "secret://fx-target-secret"})
         assert tc.status_code == 201, tc.text
         bad_entity = client.post(f"/api/v1/target-connections/{tc.json()['id']}/loads", headers=admin,

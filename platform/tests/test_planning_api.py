@@ -8,6 +8,7 @@ import base64
 import csv
 import io
 import uuid
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -132,6 +133,8 @@ def test_planning_end_to_end(client: Any, admin: H, tenant_factory: Any, user_fa
     assert ov["ready"] and ov["estimation"][0]["calibrated"] is False and ov["compliance_packs"] == [f"{COMP}@1.0.0"]
     early = client.post(f"{base}/tasks/generate", headers=admin)
     assert early.status_code == 409 and "scope register" in early.json()["detail"]
+    no_tasks = client.get(f"{base}/export", headers=admin, params={"format": "msproject"})
+    assert no_tasks.status_code == 409 and "no tasks" in no_tasks.json()["detail"]
 
     # ---- scope: every element proposed with evidence; people approve
     gen = client.post(f"{base}/scope/generate", headers=admin).json()
@@ -294,6 +297,27 @@ def test_planning_end_to_end(client: Any, admin: H, tenant_factory: Any, user_fa
     imp = client.post(f"{base}/actuals", headers=admin, json={
         "filename": "ado.csv", "content_base64": base64.b64encode(actuals.encode()).decode()}).json()
     assert imp["matched"] == 1 and imp["unmatched"] == ["unknown-task"] and imp["hours"] == 6
+    assert client.get(f"{base}/export", headers=admin, params={"format": "jira"}).status_code == 422  # needs a key
+
+    # ---- Microsoft Project (E11.F5.S3): waves as summaries, dependencies and dates kept
+    msp = client.get(f"{base}/export", headers=admin, params={"format": "msproject"})
+    assert msp.status_code == 200, msp.text
+    assert msp.headers["content-type"].startswith("application/xml") and ".xml" in msp.headers["content-disposition"]
+    ns = {"p": "http://schemas.microsoft.com/project"}
+    root = ET.fromstring(msp.content)  # noqa: S314 - the platform's own export, not untrusted input
+    all_tasks = client.get(f"{base}/tasks", headers=admin, params={"limit": 500}).json()["items"]
+    xml_tasks = root.findall("p:Tasks/p:Task", ns)
+    leaves = [x for x in xml_tasks if x.findtext("p:OutlineLevel", namespaces=ns) == "2"]
+    assert len(leaves) == len(all_tasks) and root.findtext("p:Title", namespaces=ns) == proj["name"]
+    summaries = {x.findtext("p:Name", namespaces=ns): x for x in xml_tasks
+                 if x.findtext("p:OutlineLevel", namespaces=ns) == "1"}
+    wave_starts = {"Wave 1": "2027-01-04T08:00:00", "Wave 2": "2027-03-01T08:00:00"}
+    placed = [n for n in summaries if n in wave_starts]  # only waves the solver put tasks in appear
+    assert placed and all(summaries[n].findtext("p:Start", namespaces=ns) == wave_starts[n] for n in placed)
+    links = sum(len(x.findall("p:PredecessorLink", ns)) for x in leaves)
+    assert links == sum(len(t["depends_on"]) for t in all_tasks) and links > 0
+    dated = [x for x in leaves if x.findtext("p:Start", namespaces=ns)]
+    assert dated and all((x.findtext("p:Start", namespaces=ns) or "") >= "2027-01-04" for x in dated)
 
     # ---- gaps: no close without route and owner; vendor changes rank across the programme
     gap = client.post(f"/api/v1/projects/{proj['id']}/gaps", headers=admin,

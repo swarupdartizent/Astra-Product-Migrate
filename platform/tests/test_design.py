@@ -211,6 +211,106 @@ def test_design_and_build_end_to_end(client: Any, admin: H, tenant_factory: Any,
     assert {"design.run_requested", "design.run_finished", "design.approve"} <= acts
 
 
+# ------------------------------------------------------------------ mapping through the ontology (E09.F2.S2)
+
+XTARGET = f"fixture-cross-target-{RUN}"
+XBASELINE = {"format": "astra.baseline/v1", "product": "Unrelated fixture", "product_version": "1",
+             "provided_by": "Test suite", "provided_on": "2026-12-08", "objects": [
+                 {"type": "table", "name": "SalesDocument", "schema": "sales", "columns": [
+                     {"name": "DocumentNo", "type": "int", "nullable": False}, {"name": "BuyerRef", "type": "int"},
+                     {"name": "PlacedOn", "type": "date"}, {"name": "DispatchedOn", "type": "date"},
+                     {"name": "GrandTotal", "type": "decimal(12,2)"}]},
+                 {"type": "table", "name": "Party", "schema": "sales", "columns": [
+                     {"name": "PartyNo", "type": "int", "nullable": False},
+                     {"name": "FullName", "type": "nvarchar(200)"}]}]}
+XBINDINGS = [
+    {"name": "sales_document", "table": "sales.SalesDocument", "concept": "fx.order",
+     "attributes": {"order_date": "PlacedOn", "ship_date": "DispatchedOn", "total": "GrandTotal"}, "source": REF,
+     "confidence": "confirmed"},
+    {"name": "party", "table": "sales.Party", "concept": "fx.customer", "attributes": {"name": "FullName"},
+     "source": REF, "confidence": "confirmed"}]
+
+
+def _cross_target(name: str, bindings: list[dict[str, Any]]) -> dict[str, Any]:
+    m = target_manifest(0)
+    m["name"] = name
+    m["content"]["design"] = {**DESIGN, "bindings": bindings}
+    return m
+
+
+def test_target_bindings_to_unknown_concepts_are_refused(client: Any, admin: H,
+                                                         setup: dict[str, Any]) -> None:  # noqa: F811
+    name = f"fixture-bad-binding-{RUN}"
+    bad = [{**XBINDINGS[0], "concept": "fx.nothing"},
+           {**XBINDINGS[1], "attributes": {"nickname": "FullName"}}]
+    assert client.post("/api/v1/packs", headers=admin, json=bundle(_cross_target(name, bad))).status_code == 201
+    report = client.post(f"/api/v1/packs/{name}/1.0.0/test", headers=admin).json()
+    check = next(c for c in report["checks"] if c["name"].startswith("Target bindings"))
+    assert not report["passed"] and not check["passed"]
+    assert "fx.nothing" in check["message"] and "nickname" in check["message"]
+    assert client.post(f"/api/v1/packs/{name}/1.0.0/publish", headers=admin).status_code != 200
+
+
+def test_cross_product_mappings_link_source_concept_and_target(client: Any, admin: H, tenant_factory: Any,
+                                                                user_factory: Any,
+                                                                setup: dict[str, Any]) -> None:  # noqa: F811
+    _ensure_published(client, admin, XTARGET, "1.0.0", bundle(_cross_target(XTARGET, XBINDINGS)))
+    side = client.get("/api/v1/ontology/concepts/fx.order/bindings", headers=admin,
+                      params={"adapter": XTARGET}).json()["bindings"]
+    assert side and side[0]["side"] == "target" and side[0]["table_name"] == "sales.SalesDocument"
+
+    tenant = tenant_factory()
+    proj = client.post(f"/api/v1/tenants/{tenant['id']}/projects", headers=admin, json={"name": "Cross"}).json()
+    bp = {**_blueprint("whole_estate"), "pattern": "cross_product"}
+    r = client.post(f"/api/v1/projects/{proj['id']}/blueprint/versions", headers=admin,
+                    json={"content": bp, "message": "Cross-product fixture"})
+    assert r.status_code in (200, 201), r.text
+    user, pw = _reader(setup["database"])
+    conn = _connection(client, admin, tenant, setup["database"], user, pw, "cross-src", adapter=f"{SRC}@1.0.0")
+    assert _run(client, admin, conn["id"], "check")["run"]["status"] == "succeeded"
+    b = client.post("/api/v1/target-baselines", headers=admin, json={
+        "adapter_name": XTARGET, "name": f"cross {uuid.uuid4().hex[:6]}", "baseline_yaml": yaml.safe_dump(XBASELINE),
+        "synthetic": True})
+    assert b.status_code == 201, b.text
+    base = f"/api/v1/projects/{proj['id']}"
+    assert client.put(f"{base}/baseline", headers=admin,
+                      json={"baseline_id": b.json()["id"], "reason": "cross test"}).status_code == 200
+    run = client.post(f"{base}/design-runs", headers=admin, json={"connection_id": conn["id"]})
+    assert run.status_code == 201, run.text
+    assert wait_job(client, admin, run.json()["job_id"], timeout_s=180)["status"] == "succeeded"
+
+    sme_h, _ = user_factory(("data_sme", "project", proj["id"]))
+    items = {i["key"]: i for i in client.get(f"{base}/design/items", headers=sme_h,
+                                             params={"stream": "mapping", "limit": 500}).json()["items"]}
+    od = items["dbo.orders.orderdate"]
+    assert od["target"]["table"] == "sales.SalesDocument" and od["target"]["column"] == "PlacedOn"
+    assert od["concept"] == {"id": "fx.order", "attribute": "order_date", "via": "ontology",
+                             "source_element": "dbo.Orders.OrderDate",
+                             "target_element": "sales.SalesDocument.PlacedOn"}
+    assert any(e.startswith("Both bound to fx.order.order_date") for e in od["evidence"])
+    assert items["dbo.orders.shipdate"]["target"]["column"] == "DispatchedOn"
+    assert items["dbo.customer.name"]["target"]["column"] == "FullName"
+    assert items["dbo.customer.name"]["concept"]["via"] == "ontology"
+    assert any(f.startswith("no concept link") for f in items["dbo.orders.orderid"]["flags"])
+    ov = client.get(base + "/design", headers=sme_h).json()
+    mc = ov["mapping_concepts"]
+    assert mc["pattern"] == "cross_product" and mc["ontology"] >= 4 and mc["none"] >= 1, mc
+    run_summary = ov["latest_run"]["summary"]["mapping"]["concepts"]
+    assert run_summary["ontology"] == mc["ontology"] and run_summary["binding_problems"] == []
+
+    # a person moving the target keeps only the source side of the link
+    total = items["dbo.orders.total"]
+    assert total["status"] == "proposed" and total["concept"]["via"] == "ontology"
+    ch = client.post(f"{base}/design/decisions", headers=sme_h, json={
+        "stream": "mapping", "keys": ["dbo.orders.total"], "action": "change",
+        "reason": "The total is held on the buyer reference in this product.",
+        "target": "sales.SalesDocument.BuyerRef"})
+    assert ch.status_code == 200, ch.text
+    moved = client.get(f"{base}/design/item", headers=sme_h,
+                       params={"stream": "mapping", "key": "dbo.orders.total"}).json()
+    assert moved["concept"]["via"] == "source_binding" and moved["concept"]["target_element"] is None
+
+
 # ------------------------------------------------------------------ rules (unit)
 
 def _inputs(**kw: Any) -> streams.Inputs:

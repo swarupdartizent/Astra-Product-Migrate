@@ -3,12 +3,12 @@
     find_concept       concepts matching a phrase (vector index + exact label/synonym match)
     get_concept        a single concept with its parents, attributes, relations (both directions), code lists
     get_constraints    rules from domain and target adapter packs that apply to the concept
-    get_vendor_binding how source adapters bind the concept to product tables and columns
+    get_vendor_binding how source and target adapters bind the concept to product tables and columns
     get_precedents     earlier mapping decisions recorded for the concept
 
 The store is Postgres: concepts and typed relations as a property graph (walked with recursive
-queries) and a pgvector HNSW index for similarity. It is filled when a domain or source adapter pack
-is published. Every answer names the ontology version: the exact pack versions it was answered from.
+queries) and a pgvector HNSW index for similarity. It is filled when a domain, source adapter or
+target adapter pack is published. Every answer names the ontology version: the exact pack versions it was answered from.
 """
 
 from __future__ import annotations
@@ -178,7 +178,8 @@ def get_vendor_binding(session: Session, concept_id: str, refs: list[str] | None
     sc = scope(session, refs)
     _one(session, sc, concept_id)
     params: dict[str, Any] = {"c": concept_id}
-    sql = ("SELECT b.adapter_ref, b.entity, b.table_name, b.attributes, b.relations, b.validated "
+    sql = ("SELECT b.adapter_ref, CASE WHEN p.type = 'target_adapter' THEN 'target' ELSE 'source' END AS side, "
+           "b.entity, b.table_name, b.attributes, b.relations, b.validated "
            "FROM onto_bindings b JOIN packs p ON p.id = b.pack_id WHERE b.concept_id = :c "
            "AND p.status = 'published'")
     if adapter:

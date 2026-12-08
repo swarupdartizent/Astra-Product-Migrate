@@ -122,6 +122,7 @@ def _ensure_handlers() -> None:
     from astra_migrate.discovery import jobs as _discovery_jobs  # noqa: F401
     from astra_migrate.loads import coexistence as _coexistence_jobs  # noqa: F401
     from astra_migrate.loads import engine as _load_jobs  # noqa: F401
+    from astra_migrate.loads import sync as _sync_jobs  # noqa: F401
     from astra_migrate.tenancy import jobs as _tenant_jobs  # noqa: F401
 
 

@@ -9,6 +9,7 @@ import {
   usePlanBaselines,
   usePlanDiff,
   useProposeBaseline,
+  type PlanExportFormat,
 } from '@/api/planning';
 import type { PlanBaseline } from '@/api/planning-types';
 import type { Project } from '@/api/types';
@@ -346,20 +347,22 @@ function DiffCard({ project, baselineId }: { project: Project; baselineId: strin
 
 function ExportCard({ project }: { project: Project }) {
   const exp = useExportPlan(project.id);
-  const [format, setFormat] = useState<'jira' | 'ado'>('jira');
+  const [format, setFormat] = useState<PlanExportFormat>('jira');
   const [target, setTarget] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const err = target.trim()
-    ? undefined
-    : format === 'jira'
-      ? 'Enter the project key.'
-      : 'Enter the area path.';
+  const msp = format === 'msproject';
+  const err =
+    target.trim() || msp
+      ? undefined
+      : format === 'jira'
+        ? 'Enter the project key.'
+        : 'Enter the area path.';
   return (
     <Card aria-labelledby="bl-export">
       <CardHeader
         titleId="bl-export"
         title="Export tasks"
-        description="Tasks as CSV for a work-tracking tool. Task keys stay stable, so imported actuals match them later."
+        description="Tasks as CSV for a work-tracking tool, or the plan as Microsoft Project XML with waves, dependencies and dates. Task keys stay stable, so imported actuals match them later."
       />
       <CardBody>
         <form
@@ -376,15 +379,21 @@ function ExportCard({ project }: { project: Project }) {
               options={[
                 { value: 'jira', label: 'Jira CSV' },
                 { value: 'ado', label: 'Azure DevOps CSV' },
+                { value: 'msproject', label: 'Microsoft Project (XML)' },
               ]}
               value={format}
-              onValueChange={(v) => setFormat(v as 'jira' | 'ado')}
+              onValueChange={(v) => setFormat(v as PlanExportFormat)}
             />
           </Field>
           <Field
-            label={format === 'jira' ? 'Project key' : 'Area path'}
+            label={msp ? 'Project title' : format === 'jira' ? 'Project key' : 'Area path'}
+            help={
+              msp
+                ? "Optional; the project's name by default. Dates assume Monday to Friday, 8 hours a day, no holidays; tasks in no wave have no dates."
+                : undefined
+            }
             error={submitted ? err : undefined}
-            required
+            required={!msp}
           >
             <Input
               mono
@@ -399,7 +408,7 @@ function ExportCard({ project }: { project: Project }) {
               leadingIcon={<Download aria-hidden="true" />}
               loading={exp.isPending}
             >
-              Download CSV
+              {msp ? 'Download XML' : 'Download CSV'}
             </Button>
           </span>
         </form>

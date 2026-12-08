@@ -21,6 +21,7 @@ from astra_migrate.api.routes import (
     design,
     discovery,
     gates,
+    integration,
     jobs,
     learning,
     loads,
@@ -50,14 +51,17 @@ API_PREFIX = "/api/v1"
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     from astra_migrate.loads.coexistence import Scheduler
+    from astra_migrate.siem import Streamer
 
     runner._ensure_handlers()
     runner.start_workers(get_settings().job_workers)
-    scheduler = Scheduler()
+    scheduler, streamer = Scheduler(), Streamer()
     scheduler.start()
+    streamer.start()
     try:
         yield
     finally:
+        streamer.stop()
         scheduler.stop()
         runner.stop_workers()
 
@@ -77,7 +81,7 @@ def create_app() -> FastAPI:
     for r in (core.router, tenants.router, access.router, secrets_audit_obs.router, packs.router, projects.router,
               jobs.router, models.router, agents.router, runtime.router, adapters.router, targets.router,
               ontology.router, discovery.router, upgrade.router, planning.router, review.router,
-              design.router, loads.router, gates.router, agentification.router, learning.router,
+              design.router, loads.router, gates.router, agentification.router, learning.router, integration.router,
               programmes.router, releases.router):
         app.include_router(r, prefix=API_PREFIX)
 

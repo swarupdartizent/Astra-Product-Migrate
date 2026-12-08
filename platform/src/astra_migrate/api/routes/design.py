@@ -21,6 +21,7 @@ from astra_migrate.api.errors import Problem, conflict, forbidden, invalid, not_
 from astra_migrate.connector_secrets import SecretError, read_for_connector
 from astra_migrate.db.control import get_session
 from astra_migrate.db.models import AdapterRun, BuildArtifact, DesignRun, SourceConnection, TargetConnection, Tenant
+from astra_migrate.delta.jobs import latest_pattern
 from astra_migrate.design import jobs as design_jobs
 from astra_migrate.design import parity, register, service
 from astra_migrate.design.service import DesignError
@@ -108,10 +109,12 @@ def overview(project_id: uuid.UUID, principal: CurrentPrincipal, s: DB) -> dict[
     d = tgt.design if tgt else None
     with register.connect(t) as tc:
         counts = register.counts(tc, p.id)
+        concepts = register.concept_coverage(tc, p.id)
     arts = list(s.scalars(select(BuildArtifact).where(BuildArtifact.project_id == p.id,
                                                       BuildArtifact.status != "superseded")))
     return {
         "latest_run": _run_out(latest) if latest else None, "counts": counts,
+        "mapping_concepts": {"pattern": latest_pattern(s, p.id), **concepts},
         "target_design": d.model_dump(mode="json", by_alias=True) if d else None,
         "target_design_missing": None if d else ("The pinned target's adapter has no design section, so streams "
                                                  "that need it are blocked." if tgt else "No target is pinned."),
@@ -125,7 +128,8 @@ def overview(project_id: uuid.UUID, principal: CurrentPrincipal, s: DB) -> dict[
 # ------------------------------------------------------------------ register
 
 def _summary(it: dict[str, Any]) -> dict[str, Any]:
-    keep = ("stream", "key", "status", "source", "target", "proposed_target", "confidence", "flags", "evidence",
+    keep = ("stream", "key", "status", "source", "target", "proposed_target", "concept", "confidence", "flags",
+            "evidence",
             "decision", "review_item_id", "approvals", "parity", "missing", "key_columns", "desktop", "updated_at")
     return {k: it.get(k) for k in keep}
 

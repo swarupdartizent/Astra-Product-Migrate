@@ -18,6 +18,7 @@ optional, and a stream whose part is missing is shown as **blocked** with the re
 | `configuration_areas`: where each source configuration kind is rebuilt, and how (`api`, `import_file`, `manual`) | configuration |
 | `forms`: the target's form format, which configuration kinds are forms, and what shows a form is already in it | forms |
 | `pages`: the target's page builder | page drafts |
+| `bindings`: target tables bound to ontology concepts (`name`, `table`, `concept`, `attributes` concept attribute → target column, a source and a confidence) | mappings through the ontology |
 
 ## Design runs
 
@@ -36,10 +37,43 @@ it is missing), build counts and which streams the caller can decide. `GET /desi
 **Mappings (E12.F1.S1).** Every in-scope source column gets a proposed target column with evidence, precedents and
 a confidence: 0.55 × name similarity + 0.25 × type compatibility + 0.20 × table match, +0.15 when an earlier decision
 in the tenant chose the same target, −0.15 when one chose another, −0.10 when the runner-up is within 0.05. Table
-matches come from the version delta, then the same name, then a shared ontology concept, then a similar name.
+matches come from the version delta, then the same name, then a shared ontology concept, then a similar name (in a
+cross-product migration the shared concept comes before the same name).
 Each target column is claimed by one source column. Items below 0.8, and columns with no target, go to the review
 queue for the data SME; the decision there (accept, no target, or a changed `schema.table.column`) updates the
 register. Required target columns nothing maps to are listed in the run summary.
+
+**Mapping through the ontology (E09.F2.S2).** Unrelated products rarely share column names, so design maps them
+through the domain ontology: source column → concept attribute → target column.
+
+- The source adapter binds entities to concepts (`entities[].concept`, `attributes` concept attribute → column).
+  The target adapter binds tables to concepts in `design.bindings` the same way. When its pack is tested, every
+  target binding's concept must be defined by a published domain pack and its attributes must belong to the
+  concept or its ancestors (check "Target bindings point to published ontology concepts and attributes"), exactly
+  as for source entity bindings. Published target bindings are indexed in the ontology store next to source ones;
+  `GET /api/v1/ontology/concepts/{id}/bindings` returns both, with `side` (`source` or `target`, from the pack's
+  type).
+- A concept in the baseline's object detail (`detail.concept`) still binds a table at table level. An adapter
+  binding for the same table takes precedence (it is checked against the ontology, the baseline detail is not);
+  a disagreement, a binding to a table the baseline lacks, or to a column it lacks is listed in the run summary
+  (`mapping.concepts.binding_problems`) and that part of the binding is not used.
+- When the source column and a target column are bound to the same concept and attribute, that pair gets the full
+  name score (1.00) with the evidence "Both bound to fx.order.order_date …", and wins a tie against a column with
+  only a matching name. The confidence still goes through the review threshold like any other mapping.
+- Every mapping item stores its concept link in the register body as `concept`:
+  `{"id": "fx.order", "attribute": "order_date", "via": "ontology", "source_element": "dbo.ORDHDR.ORD_DT",
+  "target_element": "sales.SalesDocument.PlacedOn"}`. `via` is `ontology` when both sides are bound to the same
+  concept attribute, `source_binding` or `target_binding` when only one side is (the other element is null), and
+  `concept` is null when neither is. A mapping is linked through the ontology whenever both sides are bound,
+  whatever the pattern.
+- When the blueprint's pattern is `cross_product`, every mapping without a full link is flagged `no concept link: …`
+  with the reason (neither side bound, the target table bound to another concept, or no target column bound to
+  the attribute), so a person sees it.
+- When a person changes a mapping's target (here or in the review queue), the link keeps only its source side
+  (`via` becomes `source_binding`) unless the new target is the linked target element.
+- Coverage: the run summary has `mapping.concepts` (`pattern`, `ontology`, `source_binding`, `target_binding`,
+  `none`, `binding_problems`); `GET /projects/{id}/design` returns the register's current `mapping_concepts` with the
+  pattern. The mapping screen shows the coverage and each mapping as source element → concept → target element.
 
 **Configuration (E12.F2.S1).** Each configuration item records its source (kind, key, definition, dependencies)
 and its target area, key, method and translated definition. Items matching a retirement are flagged with the

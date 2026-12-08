@@ -44,11 +44,12 @@ import {
   designStatus,
   itemSubtitle,
   itemTitle,
+  noConceptLinkFlag,
   notDecidableReason,
   STREAM_INFO,
   targetError,
 } from './model';
-import { ConfidenceMeter } from './Parts';
+import { ConceptCoverage, ConfidenceMeter } from './Parts';
 import { StreamBody } from './StreamBodies';
 
 const ALL = '__all__';
@@ -131,6 +132,9 @@ export function StreamView({
           <> You can read this stream; you do not hold the role that decides it.</>
         ) : null}
       </Callout>
+      {stream === 'mapping' && overview.data?.mapping_concepts ? (
+        <ConceptCoverage coverage={overview.data.mapping_concepts} />
+      ) : null}
       {gaps.length > 0 ? <RequiredUnmapped gaps={gaps} /> : null}
       <DecisionResult result={result} onDismiss={() => setResult(null)} />
       <div className={styles.layout}>
@@ -343,6 +347,14 @@ function ItemRow({
         <span className={styles.rowMeta}>
           {r.stream === 'mapping' ? (
             <ConfidenceMeter value={r.confidence} threshold={threshold} label={title} />
+          ) : null}
+          {r.stream === 'mapping' && r.concept?.via === 'ontology' ? (
+            <span>
+              via <Mono className={s.xs}>{`${r.concept.id}.${r.concept.attribute}`}</Mono>
+            </span>
+          ) : null}
+          {r.stream === 'mapping' && noConceptLinkFlag(r.flags) ? (
+            <span>No concept link</span>
           ) : null}
           {r.flags && r.flags.length > 0 ? <span>{r.flags.length} flag(s)</span> : null}
           {why && r.status !== 'proposed' ? <span>{why}</span> : null}

@@ -3,6 +3,7 @@ import {
   ACCESS_LEVELS,
   DESIGN_STREAMS,
   type AccessLevel,
+  type ConceptVia,
   type DecisionOut,
   type DesignItemSummary,
   type DesignStatus,
@@ -151,6 +152,18 @@ export const CONFIDENCE_TONE: Record<string, Tone> = {
   reported: 'info',
   assumed: 'warning',
 };
+
+/** How a mapping reaches the ontology, in words, with a tone for its badge. */
+export const CONCEPT_VIA: Record<ConceptVia, { label: string; tone: Tone }> = {
+  ontology: { label: 'Linked through the ontology', tone: 'success' },
+  source_binding: { label: 'Source side bound only', tone: 'warning' },
+  target_binding: { label: 'Target side bound only', tone: 'warning' },
+};
+
+/** Flags that say a cross-product mapping has no full concept link. */
+export function noConceptLinkFlag(flags: string[] | null | undefined): string | null {
+  return (flags ?? []).find((f) => f.startsWith('no concept link')) ?? null;
+}
 
 /** "0.82" → "0.82 (82%)". */
 export function confidenceText(c: number | null | undefined): string {

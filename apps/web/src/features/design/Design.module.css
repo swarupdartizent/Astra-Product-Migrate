@@ -189,6 +189,39 @@
   color: var(--color-text-muted);
 }
 
+/* ---------- Source → concept → target ---------- */
+
+.conceptPath {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 48rem) {
+  .conceptPath {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.conceptStep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.conceptStep[data-concept='true'] {
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
+}
+
 /* ---------- Confidence meter ---------- */
 
 .meter {

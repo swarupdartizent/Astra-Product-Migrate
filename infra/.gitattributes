@@ -1,0 +1,9 @@
+# Files executed inside Linux containers must keep LF line endings on every checkout.
+*.sh          text eol=lf
+*.py          text eol=lf
+*.conf        text eol=lf
+*.Dockerfile  text eol=lf
+*.dockerignore text eol=lf
+*.hcl         text eol=lf
+*.tf          text eol=lf
+*.bicep       text eol=lf

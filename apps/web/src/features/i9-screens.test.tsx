@@ -481,6 +481,121 @@ describe('Mapping stream', () => {
     expect(within(panel).getByText('In the review queue: decide it there.')).toBeInTheDocument();
   });
 
+  it('shows each mapping as source element → concept → target element, with the coverage', async () => {
+    const linked = mapping('ord_dt', {
+      key: 'dbo.ordhdr.ord_dt',
+      source: {
+        table: 'dbo.ORDHDR',
+        column: 'ORD_DT',
+        type: 'date',
+        max_length: null,
+        nullable: true,
+        ordinal: 2,
+      },
+      target: { table: 'sales.SalesDocument', column: 'PlacedOn', type: 'date', nullable: true },
+      proposed_target: {
+        table: 'sales.SalesDocument',
+        column: 'PlacedOn',
+        type: 'date',
+        nullable: true,
+      },
+      flags: [],
+      evidence: [
+        'Both bound to fx.order.order_date (ORD_DT → PlacedOn) through the domain ontology',
+      ],
+      concept: {
+        id: 'fx.order',
+        attribute: 'order_date',
+        via: 'ontology',
+        source_element: 'dbo.ORDHDR.ORD_DT',
+        target_element: 'sales.SalesDocument.PlacedOn',
+      },
+    });
+    const unlinked = mapping('note_txt', {
+      key: 'dbo.ordhdr.note_txt',
+      flags: ['no concept link: neither column is bound to a concept attribute'],
+      concept: null,
+    });
+    const oneSide = mapping('shp_dt', {
+      key: 'dbo.ordhdr.shp_dt',
+      flags: [
+        'no concept link: the target binds no column of sales.SalesDocument to fx.order.ship_date',
+      ],
+      concept: {
+        id: 'fx.order',
+        attribute: 'ship_date',
+        via: 'source_binding',
+        source_element: 'dbo.ORDHDR.SHP_DT',
+        target_element: null,
+      },
+    });
+    serve(
+      [linked, unlinked, oneSide],
+      overview({
+        mapping_concepts: {
+          pattern: 'cross_product',
+          ontology: 1,
+          source_binding: 1,
+          target_binding: 0,
+          none: 1,
+        },
+      }),
+    );
+    renderWithRouter(<Harness initial={{ section: 'mapping', key: linked.key }} />);
+    expect(
+      await screen.findByText('1 of 3 mappings linked through the ontology'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/flagged for a person to check/)).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Mappings items' });
+    expect(within(list).getByText('fx.order.order_date')).toBeInTheDocument();
+    expect(within(list).getAllByText('No concept link')).toHaveLength(2);
+
+    const panel = await screen.findByRole('region', { name: 'dbo.ORDHDR.ORD_DT' });
+    const path = within(panel).getByRole('list', {
+      name: 'Source element, concept and target element',
+    });
+    const steps = within(path).getAllByRole('listitem');
+    expect(steps.map((li) => li.textContent)).toEqual([
+      'Source elementdbo.ORDHDR.ORD_DT',
+      'Conceptfx.order.order_date',
+      'Target elementsales.SalesDocument.PlacedOn',
+    ]);
+    expect(within(panel).getByText('Linked through the ontology')).toBeInTheDocument();
+  });
+
+  it('says which side of a mapping is not bound to the concept', async () => {
+    const oneSide = mapping('shp_dt', {
+      key: 'dbo.ordhdr.shp_dt',
+      flags: [
+        'no concept link: the target binds no column of sales.SalesDocument to fx.order.ship_date',
+      ],
+      concept: {
+        id: 'fx.order',
+        attribute: 'ship_date',
+        via: 'source_binding',
+        source_element: 'dbo.ORDHDR.SHP_DT',
+        target_element: null,
+      },
+    });
+    const none = mapping('note_txt', { key: 'dbo.ordhdr.note_txt', concept: null, flags: [] });
+    serve([oneSide, none]);
+    renderWithRouter(<Harness initial={{ section: 'mapping', key: oneSide.key }} />);
+    const panel = await screen.findByRole('region', { name: 'dbo.policy.shp_dt' });
+    expect(within(panel).getByText('Source side bound only')).toBeInTheDocument();
+    expect(within(panel).getByText('Not bound to the concept')).toBeInTheDocument();
+    // under the path, and again in the item's flags
+    expect(
+      within(panel).getAllByText(
+        'no concept link: the target binds no column of sales.SalesDocument to fx.order.ship_date',
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
+    await userEvent.click(screen.getByRole('button', { name: /dbo\.policy\.note_txt/ }));
+    const other = await screen.findByRole('region', { name: 'dbo.policy.note_txt' });
+    expect(
+      within(other).getByText('No concept link: neither column is bound to a concept attribute.'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the role reason when the caller does not decide mappings', async () => {
     const noRole = mapping('policy_no', {
       can_decide: false,

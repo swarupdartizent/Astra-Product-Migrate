@@ -839,19 +839,39 @@ def plan_diff(project_id: uuid.UUID, principal: CurrentPrincipal, s: DB,
 # ------------------------------------------------------------------ exports and actuals (E11.F5.S2)
 
 @router.get("/projects/{project_id}/plan/export")
-def export_plan(project_id: uuid.UUID, principal: CurrentPrincipal, s: DB, format: Literal["jira", "ado"],
-                target: Annotated[str, Query(min_length=1, max_length=200,
-                                             description="Jira project key or Azure DevOps area path")]) -> Response:
+def export_plan(project_id: uuid.UUID, principal: CurrentPrincipal, s: DB,
+                format: Literal["jira", "ado", "msproject"],
+                target: Annotated[str | None, Query(
+                    min_length=1, max_length=200,
+                    description="Jira project key, Azure DevOps area path, or (optional) the Microsoft Project "
+                                "title; the project's name by default")] = None) -> Response:
+    """Tasks as a Jira or Azure DevOps CSV import, or the plan as Microsoft Project XML (E11.F5.S3): waves as
+    summary tasks, dependencies as finish-to-start links, dates from a forward pass on a Monday-Friday, 8-hour
+    calendar. Tasks whose scope is in no wave carry no dates."""
     t, p = _ctx(s, principal, project_id)
+    if format != "msproject" and not (target or "").strip():
+        raise invalid("target", "Enter the Jira project key or the Azure DevOps area path.")
     with store.connect(t) as tc:
         tasks = store.items(tc, p.id, "task")
-    if not tasks:
-        raise conflict("Generate tasks first")
-    body = exports.jira_csv(tasks, target) if format == "jira" else exports.ado_csv(tasks, target)
+        if not tasks:
+            raise conflict("Generate tasks first", "There are no tasks to export.")
+        if format == "msproject":
+            waves = service.ordered_waves(tc, p.id)
+            assign = service.assignments(tc, p.id)
+    if format == "msproject":
+        title = (target or "").strip() or p.name
+        try:
+            body = exports.msproject_xml(tasks, waves, assign, title)
+        except exports.ExportError as e:
+            raise conflict("The plan cannot be exported", str(e)) from e
+        media, ext = "application/xml", "xml"
+    else:
+        body = exports.jira_csv(tasks, str(target)) if format == "jira" else exports.ado_csv(tasks, str(target))
+        media, ext = "text/csv", "csv"
     audit.record(s, principal.actor, "plan.exported", tenant_id=t.id, project_id=p.id, target_type="project",
                  target_id=str(p.id), details={"format": format, "tasks": len(tasks), "target": target})
-    return Response(body, media_type="text/csv",
-                    headers={"Content-Disposition": f'attachment; filename="plan-{format}-{p.id}.csv"'})
+    return Response(body, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="plan-{format}-{p.id}.{ext}"'})
 
 
 class ActualsIn(BaseModel):

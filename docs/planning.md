@@ -153,7 +153,23 @@ approved baseline exists.
 ## Exports and actuals (E11.F5.S2)
 
 `GET /plan/export?format=jira|ado&target=…` produces the tool's own CSV import format. Every row carries the stable
-`Astra ID`. `POST /plan/actuals` reads a Jira export (`Time Spent`, in seconds) or an Azure DevOps export
+`Astra ID`.
+
+`GET /plan/export?format=msproject[&target=title]` (E11.F5.S3) produces Microsoft Project XML (MSPDI), which
+Project opens directly (File > Open, XML format). The title defaults to the project's name. Each wave is a summary
+task (outline level 1) spanning the wave's start and end; its tasks sit under it with their likely estimate as the
+duration and work (in hours), the owner role as a resource with an assignment, a "Start No Earlier Than"
+constraint at the wave start, the wave end as the deadline, the `Astra ID` in the notes, and a finish-to-start
+link for every task dependency (scope-level dependencies already become task dependencies when tasks are
+generated). Dates come from a deterministic forward pass: a task starts at the later of its wave's start and its
+predecessors' finishes. **Calendar assumption** (also written into the file and its Standard calendar): Monday to
+Friday, 08:00-12:00 and 13:00-17:00, 8 working hours a day, no public holidays; resource capacity is not levelled,
+so Project may show over-allocations. A wave starting on a weekend starts on the next Monday. Tasks whose scope item
+is in no wave of the current wave plan (for example control tasks, or items the solver has not placed) go under an
+"Unassigned" summary with no dates or constraints and a note saying why; unestimated tasks carry no duration and are
+flagged as estimated. No dates are invented. A dependency cycle, or a project with no tasks, is refused with 409.
+
+`POST /plan/actuals` reads a Jira export (`Time Spent`, in seconds) or an Azure DevOps export
 (`Completed Work`, in hours), matches rows by `Astra ID` and lists the rows it could not match.
 
 ## Gaps (E19.F1)

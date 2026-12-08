@@ -62,7 +62,10 @@ ignore = ["S101", "S608", "BLE001", "RUF001"]  # S608: identifiers validated; BL
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["integration: needs the local stack (tools/dev.py up)"]
+markers = [
+  "integration: needs the local stack (tools/dev.py up)",
+  "remote: HTTP security tests against a deployed instance (ASTRA_REMOTE_BASE_URL; docs/deployment.md)",
+]
 
 [tool.mypy]
 python_version = "3.13"

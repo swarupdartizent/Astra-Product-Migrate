@@ -52,7 +52,7 @@ Golden runs also try a write with the adapter's login and record that the engine
 | `constraints` | Each with `kind`, a statement planners follow, `applies_to` concepts, `source`, `recorded_on` and `confidence` (confirmed, reported, assumed). A `database_access` constraint is required. |
 | baselines | Vendor baseline metadata in `astra.baseline/v1`, stored by name and never changed. A project is pinned to one baseline. |
 | `load.endpoints[].table`, `documents` (optional, I10) | Which target table each load endpoint loads, and the path that reads a document back for byte-for-byte checks. See [loads.md](loads.md). |
-| `design` (optional, I9) | What design and build need: approved `mechanisms` (with directions), the `report_access` mechanism, `retirements` with replacements, `naming` rules for customer objects, `configuration_areas`, the `forms` format and the `pages` builder, each with a source and confidence. Missing parts block their design streams. See [design.md](design.md). |
+| `design` (optional, I9) | What design and build need: approved `mechanisms` (with directions), the `report_access` mechanism, `retirements` with replacements, `naming` rules for customer objects, `configuration_areas`, the `forms` format, the `pages` builder and `bindings` of target tables to ontology concepts (concept attribute → column, checked against published domain packs when the pack is tested), each with a source and confidence. Missing parts block their design streams. See [design.md](design.md). |
 
 ## Golden datasets
 

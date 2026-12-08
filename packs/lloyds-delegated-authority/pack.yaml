@@ -1,0 +1,215 @@
+apiVersion: astra.packs/v1
+type: compliance
+name: lloyds-delegated-authority
+version: 1.0.0
+title: Lloyd's delegated authority (coverholder reporting and binding authorities)
+description: >-
+  For coverholders and managing general agents that write business for Lloyd's syndicates under binding
+  authorities. Makes sure the migration carries every binding authority contract and its terms over intact and
+  linked to the policies written under it, that risk, premium and claims bordereaux migrate complete and
+  reconcile, and that no reporting period to the managing agents is missed across cutover. Lloyd's requires
+  delegated authority contracts to be registered and bordereaux to follow its coverholder reporting standards; the
+  binding authority agreement itself sets the reporting frequency and record-keeping duties, so this pack reads
+  those terms from each agreement rather than assuming them.
+publisher: Artizent
+licence: proprietary
+standards:
+  - Lloyd's Coverholder Reporting Standards (risk, premium and claims bordereaux data)
+  - Lloyd's Market Association standard binding authority agreement wording
+  - Lloyd's Delegated Contract and Distribution Management (DCOM)
+  - Lloyd's Principles for doing business and Lloyd's delegated authority guidance
+  - UK GDPR and the Data Protection Act 2018 (personal data in bordereaux)
+disclaimer: >-
+  This pack supports, but does not certify, compliance with Lloyd's delegated authority requirements or with any
+  binding authority agreement. It is not legal or regulatory advice. It stays a draft until a named compliance
+  specialist familiar with the Lloyd's market reviews it, and the coverholder's compliance owner and the managing
+  agents confirm the obligations that apply to each binding authority.
+requires:
+  - {name: pc-insurance, versions: ">=1.1.0,<2", reason: "Uses the binding authority agreement, coverholder, bordereau and policy concepts"}
+adds:
+  controls:
+    # ------------------------------------------------------------------ binding authority records
+    - id: LDA-BA-01
+      type: data_handling
+      title: Binding authority contracts carried over intact
+      rule: >-
+        Every binding authority contract in the source, current and expired within the record-keeping period, moves
+        to the target with its unique market reference, inception and expiry dates, the syndicates or managing agents
+        and their shares, premium and limit maxima, classes of business, territorial scope and any referral or
+        exclusion terms, unchanged.
+      evidence_required: >-
+        Field-level reconciliation of each binding authority contract between source and target, with breaks
+        resolved, and a count of contracts by status matching in both systems.
+      parameters: {applies_to: [pc.binding_authority_agreement, pc.coverholder, pc.carrier]}
+      compliance_critical: true
+      sources:
+        - {reference: "Lloyd's Market Association standard binding authority agreement wording", url: "https://www.lmalloyds.com"}
+        - {reference: "Lloyd's Delegated Contract and Distribution Management (DCOM)", url: "https://www.lloyds.com"}
+    - id: LDA-BA-02
+      type: data_handling
+      title: Policies stay linked to the binding authority they were written under
+      rule: >-
+        Every policy, certificate and claim written or handled under delegated authority keeps its link to the
+        binding authority contract (by unique market reference) it was bound under, and each policy's inception
+        date, class and territory fall within that contract's period, classes and territorial scope after migration
+        as they did before.
+      evidence_required: >-
+        A report of policies per binding authority contract from both systems matching, and a check listing any
+        policy outside its contract's period, classes, territory or limits (expected none, or each explained).
+      parameters: {applies_to: [pc.policy, pc.binding_authority_agreement]}
+      compliance_critical: true
+      sources:
+        - {reference: "Lloyd's Market Association standard binding authority agreement wording (authorised classes, territorial limits and period)", url: "https://www.lmalloyds.com"}
+    - id: LDA-BA-03
+      type: evidence
+      title: Coverholder approval and contract registration status kept
+      rule: >-
+        The coverholder's Lloyd's approval status and each binding authority contract's registration status and
+        reference, as recorded with Lloyd's, are carried over and agree with the managing agents' records at cutover.
+      evidence_required: >-
+        A list of binding authority contracts in force at cutover with their registration references and status,
+        checked against the records held with Lloyd's and confirmed by the coverholder's compliance owner.
+      sources:
+        - {reference: "Lloyd's Delegated Contract and Distribution Management (DCOM)", url: "https://www.lloyds.com"}
+        - {reference: "Lloyd's Principles for doing business (delegated authority)", url: "https://www.lloyds.com"}
+    - id: LDA-BA-04
+      type: retention
+      title: Binding authority records retained as each agreement requires
+      rule: >-
+        Records kept under each binding authority (contracts, policies and certificates, bordereaux, claims files
+        and correspondence) are retained and remain available for audit by the managing agents and Lloyd's for the
+        period the agreement and applicable law require. The period is taken from each agreement and confirmed by
+        the compliance owner; nothing is archived or deleted before it is recorded.
+      evidence_required: >-
+        The retention period recorded per binding authority contract with its source clause, the approver, and an
+        archive retrieval test of a sample of records under each contract.
+      parameters: {periods_source: binding_authority_agreement, record_types: [contract, policy, bordereau, claim]}
+      compliance_critical: true
+      sources:
+        - {reference: "Lloyd's Market Association standard binding authority agreement wording (records and audit access)", url: "https://www.lmalloyds.com"}
+    # ------------------------------------------------------------------ coverholder reporting
+    - id: LDA-BDX-01
+      type: data_handling
+      title: Bordereaux history migrated complete
+      rule: >-
+        Every risk, premium and claims bordereau already produced and submitted from the source, for every binding
+        authority contract and reporting period, is migrated or archived retrievable, with its period, contract
+        reference and submission status, so past reporting can be reproduced and queried after cutover.
+      evidence_required: >-
+        A count of bordereaux by contract, type and period in both systems matching, and the totals of each
+        bordereau reproduced from the target agreeing with the submitted version.
+      parameters: {applies_to: [pc.bordereau, pc.binding_authority_agreement]}
+      sources:
+        - {reference: "Lloyd's Coverholder Reporting Standards", url: "https://www.lloyds.com"}
+    - id: LDA-BDX-02
+      type: data_handling
+      title: Bordereaux data follows the Lloyd's Coverholder Reporting Standards
+      rule: >-
+        The target holds every data field the Lloyd's Coverholder Reporting Standards require for the risk, premium
+        and claims bordereaux the coverholder submits (in the version the binding authority agreements specify),
+        and each field is mapped from a source field or a documented derivation. No required field is left unmapped.
+      evidence_required: >-
+        The field mapping from the standards' required fields to target fields, the version of the standards it
+        was checked against, and a sample bordereau produced from the target that passes the managing agents' or
+        their bordereaux tool's validation.
+      parameters: {applies_to: [pc.bordereau]}
+      sources:
+        - {reference: "Lloyd's Coverholder Reporting Standards", url: "https://www.lloyds.com"}
+    - id: LDA-BDX-03
+      type: gate
+      gate: build_rehearse
+      title: Bordereaux reconcile in rehearsal
+      rule: >-
+        In each rehearsal, the risk, premium and claims bordereaux for the latest closed reporting period produced
+        from the target reconcile to the same bordereaux produced from the source: row counts, gross and net
+        premium, commission and taxes, paid and outstanding claims, per binding authority contract and currency, to
+        the smallest currency unit.
+      evidence_required: Both sets of bordereaux, the reconciliation by contract and currency, the differences and the sign-off.
+      compliance_critical: true
+      sources:
+        - {reference: "Lloyd's Coverholder Reporting Standards", url: "https://www.lloyds.com"}
+    - id: LDA-BDX-04
+      type: gate
+      gate: cutover
+      title: No cutover unless bordereaux reconcile
+      rule: >-
+        Go-live is blocked unless the bordereaux for the last closed reporting period, and the open period up to the
+        cutover point, reconcile between source and target as in LDA-BDX-03, with every difference resolved or
+        accepted by the managing agents.
+      evidence_required: The cutover reconciliation, any differences with their resolution or acceptance, and the sign-off.
+      compliance_critical: true
+      sources:
+        - {reference: "Lloyd's Coverholder Reporting Standards", url: "https://www.lloyds.com"}
+    - id: LDA-BDX-05
+      type: evidence
+      title: Reporting continuity across cutover
+      rule: >-
+        A reporting calendar lists every binding authority contract's bordereaux due dates (frequency taken from each
+        agreement) from the last period before cutover to the first period fully in the target. The period that
+        spans cutover has one owner system for each bordereau, no transaction is reported twice or missed, and the
+        first bordereaux produced from the target are submitted on time.
+      evidence_required: >-
+        The reporting calendar, the rule for the period spanning cutover, the first post-cutover bordereaux with
+        their submission dates, and a check that each transaction in that period appears in exactly one bordereau.
+      sources:
+        - {reference: "Lloyd's Market Association standard binding authority agreement wording (reporting obligations)", url: "https://www.lmalloyds.com"}
+        - {reference: "Lloyd's Coverholder Reporting Standards", url: "https://www.lloyds.com"}
+    - id: LDA-BDX-06
+      type: evidence
+      title: Premium and claims money reconcile to bordereaux
+      rule: >-
+        Premium due to and settled with the managing agents, and claims funds held and paid under delegated claims
+        authority, reconcile to the migrated bordereaux per contract and period.
+      evidence_required: Reconciliation of bordereaux totals to the ledger and settlement records per contract and period, with breaks explained.
+      sources:
+        - {reference: "Lloyd's Market Association standard binding authority agreement wording (premium and claims funds)", url: "https://www.lmalloyds.com"}
+    # ------------------------------------------------------------------ approvals and data protection
+    - id: LDA-APPROVE-01
+      type: approval
+      title: Binding authority mapping changes approved by two people
+      rule: >-
+        Any change during the migration to how binding authority contracts, their terms, or the policy-to-contract
+        links are mapped or corrected is approved by two people, one of them from the coverholder's compliance
+        function.
+      evidence_required: The change, its reason, the affected contracts and policies, and both approvals.
+      parameters: {applies_to: [mapping, correction], approver_roles: [compliance_curator, migration_lead]}
+      compliance_critical: true
+      two_person_approval: true
+      sources:
+        - {reference: "Lloyd's Principles for doing business (delegated authority)", url: "https://www.lloyds.com"}
+    - id: LDA-APPROVE-02
+      type: approval
+      title: Bordereaux mapping changes approved by two people
+      rule: >-
+        Any change to the mapping of bordereaux fields, or a correction to migrated bordereaux data, is approved by
+        two people, one of them from the coverholder's compliance function.
+      evidence_required: The change, its reason, the affected bordereaux and periods, and both approvals.
+      parameters: {applies_to: [mapping, correction], approver_roles: [compliance_curator, migration_lead]}
+      compliance_critical: true
+      two_person_approval: true
+      sources:
+        - {reference: "Lloyd's Coverholder Reporting Standards", url: "https://www.lloyds.com"}
+    - id: LDA-DATA-01
+      type: data_handling
+      title: Personal data in bordereaux protected in test environments
+      rule: >-
+        Bordereaux and policy records contain personal data of insureds and claimants. Copies used outside
+        production for mapping, rehearsal or testing are masked or minimised, and any transfer of that data outside
+        the jurisdictions the coverholder's data protection assessment allows is approved before it happens.
+      evidence_required: The masking or minimisation applied per environment, and the data protection approval for any transfer.
+      parameters: {applies_to: [pc.bordereau, pc.policy]}
+      sources:
+        - {reference: "UK GDPR and the Data Protection Act 2018"}
+tests:
+  - {name: Carries binding authority contracts over, kind: contains_control, id: LDA-BA-01}
+  - {name: Keeps policies linked to their binding authority, kind: contains_control, id: LDA-BA-02}
+  - {name: Keeps coverholder and contract registration status, kind: contains_control, id: LDA-BA-03}
+  - {name: Retains binding authority records, kind: control_type, id: LDA-BA-04, expect: retention}
+  - {name: Migrates bordereaux history, kind: contains_control, id: LDA-BDX-01}
+  - {name: Maps the reporting standards' fields, kind: contains_control, id: LDA-BDX-02}
+  - {name: Rehearsals reconcile bordereaux, kind: control_type, id: LDA-BDX-03, expect: gate}
+  - {name: Cutover waits for bordereaux reconciliation, kind: control_type, id: LDA-BDX-04, expect: gate}
+  - {name: Reporting continues across cutover, kind: control_type, id: LDA-BDX-05, expect: evidence}
+  - {name: Binding authority mapping changes need two people, kind: control_type, id: LDA-APPROVE-01, expect: approval}
+  - {name: Bordereaux mapping changes need two people, kind: control_type, id: LDA-APPROVE-02, expect: approval}
+  - {name: Composes with the P&C domain pack, kind: composes_with, packs: ["pc-insurance@1.1.0", "core-ontology@1.0.0"], expect_conflicts: 0}

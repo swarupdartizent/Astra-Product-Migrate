@@ -1,0 +1,11 @@
+# Build context for infra/docker/api.Dockerfile (repository root). Only what the image needs is sent.
+*
+!platform/pyproject.toml
+!platform/uv.lock
+!platform/alembic.ini
+!platform/src/**
+!infra/bootstrap/astra_bootstrap.py
+!infra/docker/api-entrypoint.sh
+!infra/docker/api-healthcheck.py
+**/__pycache__
+**/*.pyc

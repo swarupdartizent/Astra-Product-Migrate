@@ -387,6 +387,44 @@ describe('BaselinesView', () => {
       within(dialog).getByText(/No coexistence rule for policy after wave W1/),
     ).toBeInTheDocument();
   });
+
+  it('exports Microsoft Project XML without a target and keeps the CSV target required', async () => {
+    routes['/api/v1/projects/p1/plan/baselines'] = () => jsonResponse([]);
+    routes['/api/v1/projects/p1/plan/export'] = () =>
+      new Response('<?xml version="1.0"?><Project xmlns="http://schemas.microsoft.com/project"/>', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml',
+          'Content-Disposition': 'attachment; filename="plan-msproject-p1.xml"',
+        },
+      });
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:fixture'),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    renderWithProviders(<BaselinesView project={project} canManage={false} canApprove={false} />);
+    expect(await screen.findByRole('textbox', { name: /Project key/ })).toBeRequired();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Format' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Microsoft Project (XML)' }));
+    expect(screen.getByText(/Monday to Friday, 8 hours a day/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Project title/ })).not.toBeRequired();
+    await userEvent.click(screen.getByRole('button', { name: 'Download XML' }));
+    await waitFor(() => expect(names).toEqual(['plan-msproject-p1.xml']));
+    const url = fetchMock.mock.calls
+      .map(([input]) => (typeof input === 'string' ? input : (input as Request).url))
+      .find((u) => u.includes('/plan/export'));
+    expect(url).toContain('format=msproject');
+    expect(url).not.toContain('target=');
+  });
 });
 
 describe('EstimateResult', () => {

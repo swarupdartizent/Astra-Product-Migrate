@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from astra_migrate import audit
 from astra_migrate.adapters import source
-from astra_migrate.adapters.contract import SourceAdapterContent, TargetAdapterContent
+from astra_migrate.adapters.contract import SourceAdapterContent, TargetAdapterContent, TargetDesign
 from astra_migrate.adapters.engines import EngineError, EngineUnavailable, open_session
 from astra_migrate.adapters.jobs import adapter_pack, content_of, params_for
 from astra_migrate.checklist import target_content
@@ -42,6 +42,7 @@ from astra_migrate.db.models import (
     TargetBaseline,
     Tenant,
 )
+from astra_migrate.delta.jobs import latest_pattern
 from astra_migrate.design import build, mapping, register, streams
 from astra_migrate.design.register import Item
 from astra_migrate.discovery.configuration import read_configuration
@@ -79,10 +80,15 @@ def target_of(s: Session, project_id: uuid.UUID) -> tuple[TargetBaseline | None,
     return b, content
 
 
-def target_tables(baseline: dict[str, Any]) -> list[mapping.TargetTable]:
-    return [mapping.TargetTable(o.get("schema") or "dbo", o["name"], list(o.get("columns") or []),
-                                (o.get("detail") or {}).get("concept"))
-            for o in baseline.get("objects", []) if o.get("type") == "table"]
+def target_tables(baseline: dict[str, Any], design: TargetDesign | None = None
+                  ) -> tuple[list[mapping.TargetTable], list[str]]:
+    """The baseline's tables, bound to concepts by the target adapter's bindings (which take precedence) or by the
+    baseline's object detail. Returns the tables and any binding problems."""
+    tables = [mapping.TargetTable(o.get("schema") or "dbo", o["name"], list(o.get("columns") or []),
+                                  (o.get("detail") or {}).get("concept"))
+              for o in baseline.get("objects", []) if o.get("type") == "table"]
+    bindings = [b.model_dump() for b in design.bindings] if design else []
+    return tables, mapping.apply_bindings(tables, bindings)
 
 
 def _latest(s: Session, model: Any, project_id: uuid.UUID) -> Any:
@@ -145,6 +151,7 @@ def run_design(ctx: JobContext) -> dict[str, Any]:
         disc, delta, conv = (_latest(s, DiscoveryRun, p.id), _latest(s, DeltaRun, p.id),
                              _latest(s, ConversionRun, p.id))
         ids = (disc.id if disc else None, delta.id if delta else None, conv.id if conv else None)
+        pattern = latest_pattern(s, p.id)
         run.status = "running"
         engine, project_id, tenant_obj, by = conn.engine, p.id, t, run.requested_by
         s.expunge(t)
@@ -172,11 +179,14 @@ def run_design(ctx: JobContext) -> dict[str, Any]:
     custom = {o.qualified.lower() for o in meta.objects if o.type == "user_defined_table"}
     columns = [mapping.SourceColumn(c.table, c.name, c.data_type, c.max_length, c.nullable, c.ordinal)
                for c in dictionary.columns]
-    m_inp = mapping.Inputs(columns, target_tables(baseline), ti["delta_tables"],
+    targets, binding_problems = target_tables(baseline, d)
+    m_inp = mapping.Inputs(columns, targets, ti["delta_tables"],
                            {e["table"].lower(): e for e in entities}, ti["precedents"],
                            ({x for x in ti["in_scope"] if x not in custom} if ti["in_scope"] is not None else
-                            {c.table.lower() for c in columns if c.table.lower() not in custom}))
+                            {c.table.lower() for c in columns if c.table.lower() not in custom}),
+                           pattern=pattern)
     m_items, m_summary = mapping.propose(m_inp)
+    m_summary["concepts"]["binding_problems"] = binding_problems
     mapped = [{"source": i.source, "target": i.target, "status": i.status} for i in m_items]
     objs = [streams.Obj(o.type, o.name, o.schema, o.detail, o.definition) for o in meta.objects]
     s_inp = streams.Inputs(d, objs, [streams.Config(c.kind, c.key, c.name, c.scope, c.definition,

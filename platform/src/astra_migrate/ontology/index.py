@@ -1,4 +1,8 @@
-"""Fill the ontology store when a domain or source adapter pack is published."""
+"""Fill the ontology store when a domain, source adapter or target adapter pack is published.
+
+Source entity bindings and target table bindings share onto_bindings; which side a binding is on follows from its
+pack's type (packs.type), so the table needs no column for it.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from astra_migrate.adapters.contract import parse_source
+from astra_migrate.adapters.contract import parse_source, parse_target
 from astra_migrate.db.models import Pack
 from astra_migrate.ontology import embed
 from astra_migrate.ontology.model import DomainContent
@@ -67,5 +71,14 @@ def index_pack(session: Session, pack: Pack) -> int:
                 {"p": pack.id, "ref": ref, "c": e.concept, "e": e.name, "t": e.table, "a": json.dumps(e.attributes),
                  "r": json.dumps({k: v.model_dump() for k, v in e.relations.items()}),
                  "v": content.validated_against_real_estate})
+            n += 1
+    if m.type == PackType.TARGET_ADAPTER:
+        tcontent = parse_target(m.content)
+        for b in tcontent.design.bindings if tcontent.design else []:
+            session.execute(text(
+                "INSERT INTO onto_bindings(pack_id, adapter_ref, concept_id, entity, table_name, attributes, "
+                "relations, validated) VALUES (:p, :ref, :c, :e, :t, CAST(:a AS jsonb), CAST('{}' AS jsonb), :v)"),
+                {"p": pack.id, "ref": ref, "c": b.concept, "e": b.name, "t": b.table, "a": json.dumps(b.attributes),
+                 "v": tcontent.validated_against_real_target})
             n += 1
     return n

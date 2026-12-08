@@ -19,7 +19,7 @@ pytestmark = pytest.mark.integration
 H = dict[str, str]
 ROOT = Path(__file__).resolve().parents[3]
 PACKS = ["core-ontology", "pc-insurance", "conceptone-source", "prosuite-base-target", "sox-itgc", "soc1-ssae18",
-         "naic-data-security", "us-insurance-record-retention", "us-surplus-lines-filing"]
+         "naic-data-security", "us-insurance-record-retention", "us-surplus-lines-filing", "lloyds-delegated-authority"]
 COMPLIANCE = PACKS[4:]
 VERSIONS = {"pc-insurance": "1.1.0", "conceptone-source": "1.1.0"}
 

@@ -183,7 +183,9 @@ def tick() -> int:
                     project_id=sch.project_id)
             sch.next_run_at = next_run(sch.hour_utc, now)
             n += 1
-    return n
+    from astra_migrate.loads import sync
+
+    return n + sync.tick()
 
 
 class Scheduler(threading.Thread):

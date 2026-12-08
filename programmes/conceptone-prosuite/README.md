@@ -13,6 +13,7 @@ everything specific lives in `packs/` and here.
 | `conceptone-source@1.1.0` | source adapter | **Unvalidated.** SQL Server catalogue, dictionary and configuration queries proven on the synthetic estate; entity and configuration tables follow the synthetic estate; SQL Anywhere queries unproven. 1.1.0 adds discovery: dictionary, configuration readers and the product's own client names. |
 | `prosuite-base-target@1.0.0` | target adapter | **Unvalidated.** Constraints reported by product experts (fit assessment, 17 Nov 2026); API endpoints unknown, so loads are Blocked. |
 | `sox-itgc`, `soc1-ssae18`, `naic-data-security`, `us-insurance-record-retention`, `us-surplus-lines-filing` | compliance | Pass their tests; **not published** until a named compliance specialist reviews them. |
+| `lloyds-delegated-authority@1.0.0` | compliance | For coverholders writing Lloyd's business: binding authority contracts and their terms carried over intact and linked to their policies, registration status and record retention, bordereaux history and Coverholder Reporting Standards fields, reconciliation gates at rehearsal and cutover, reporting continuity across cutover. Passes its tests; **not published** until a named compliance specialist familiar with the Lloyd's market reviews it. Sources are cited by document title only; the reviewer confirms the versions in force. |
 
 ## Synthetic golden estate
 

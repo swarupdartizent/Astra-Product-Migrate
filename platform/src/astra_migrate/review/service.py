@@ -243,6 +243,10 @@ def decide(s: Session, principal: Any, t: Tenant, r: ReviewItem, action: str, op
         from astra_migrate.design.service import on_review
 
         on_review(s, t, r)
+    if (r.context or {}).get("sync"):
+        from astra_migrate.loads.sync import on_review as on_sync_review
+
+        on_sync_review(s, t, r)
     _audit(s, principal, t, r, f"review.{result.recorded}",
            {"option": r.resolution, "note": note, "changed_value": r.changed_value, "outcome": r.outcome,
             "bulk_batch": str(bulk_batch_id) if bulk_batch_id else None,

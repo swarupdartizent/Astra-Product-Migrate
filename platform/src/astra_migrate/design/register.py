@@ -32,6 +32,28 @@ def digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()[:32]
 
 
+def relink(concept: dict[str, Any] | None, target: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A mapping's concept link for the target it now has. The link names the target element it was proposed for;
+    when a person chooses another target (or none), only the source side of the link still holds."""
+    if not concept:
+        return None
+    if target and concept.get("target_element") and \
+            f"{target.get('table')}.{target.get('column')}".lower() == str(concept["target_element"]).lower():
+        return concept
+    if concept.get("source_element"):
+        return {**concept, "via": "source_binding", "target_element": None}
+    return None
+
+
+def concept_coverage(tc: psycopg.Connection[Any], project_id: uuid.UUID) -> dict[str, int]:
+    """Mappings by concept link: through the ontology on both sides, one side only, or none."""
+    out = {"ontology": 0, "source_binding": 0, "target_binding": 0, "none": 0}
+    for via, n in tc.execute("SELECT COALESCE(body->'concept'->>'via', 'none'), count(*) FROM estate.design_items "
+                             "WHERE project_id = %s AND stream = 'mapping' GROUP BY 1", (project_id,)).fetchall():
+        out[str(via)] = int(n)
+    return out
+
+
 @dataclass
 class Item:
     stream: str
@@ -108,6 +130,8 @@ def store(tc: psycopg.Connection[Any], project_id: uuid.UUID, run_id: uuid.UUID,
             for k in ("decision", "target", "files", "parity", "tests", "test_runs", "key_columns"):
                 if k in prev:
                     body[k] = prev[k]
+            if stream == "mapping" and "concept" in body:
+                body["concept"] = relink(body["concept"], body.get("target"))
         else:
             if prev and prev.get("decision"):
                 body["previous_decision"] = prev["decision"]

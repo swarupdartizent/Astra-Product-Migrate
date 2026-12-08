@@ -91,8 +91,20 @@ export interface PageBuilder {
   confidence: DesignConfidence;
 }
 
+/** A target table bound to an ontology concept: concept attribute → target column. */
+export interface TargetBinding {
+  name: string;
+  table: string;
+  concept: string;
+  attributes: Record<string, string>;
+  source: DesignSourceRef;
+  confidence: DesignConfidence;
+}
+
 export interface TargetDesign {
   mechanisms: Mechanism[];
+  /** Absent from overviews served before target bindings existed. */
+  bindings?: TargetBinding[];
   report_access: string | null;
   retirements: Retirement[];
   naming: NamingRules | null;
@@ -115,6 +127,20 @@ export interface MappingRunSummary {
   no_target: number;
   required_unmapped: RequiredUnmapped[];
   threshold: number;
+  /** Concept links of the run's mappings (absent on runs made before ontology-mediated mapping). */
+  concepts?: MappingConceptCoverage & { binding_problems?: string[] };
+}
+
+/** How a mapping reaches the ontology: both sides bound to the same concept attribute, one side, or none. */
+export type ConceptVia = 'ontology' | 'source_binding' | 'target_binding';
+
+/** Mappings by concept link, and the blueprint's migration pattern. */
+export interface MappingConceptCoverage {
+  pattern: string | null;
+  ontology: number;
+  source_binding: number;
+  target_binding: number;
+  none: number;
 }
 
 /** Per stream: items proposed by the run, decisions kept, and counts by status (non-zero only). */
@@ -166,6 +192,8 @@ export interface DesignOverview {
   can_run: boolean;
   can_build: boolean;
   can_decide: Record<DesignStream, boolean>;
+  /** The register's mappings by concept link. */
+  mapping_concepts?: MappingConceptCoverage;
 }
 
 // ---------- Register items ----------
@@ -245,6 +273,15 @@ export interface MappingTarget {
   nullable: boolean | null;
 }
 
+/** A mapping's link through the domain ontology: source element → concept attribute → target element. */
+export interface ConceptLink {
+  id: string;
+  attribute: string;
+  via: ConceptVia;
+  source_element: string | null;
+  target_element: string | null;
+}
+
 export interface Precedent {
   project_id: string;
   target: MappingTarget | null;
@@ -311,6 +348,8 @@ export interface DesignItemSummary {
   source: Record<string, unknown>;
   target: Record<string, unknown> | null;
   proposed_target: Record<string, unknown> | null;
+  /** Mappings only: the concept link, or null when neither column is bound to a concept attribute. */
+  concept?: ConceptLink | null;
   confidence: number | null;
   flags: string[] | null;
   evidence: string[] | null;

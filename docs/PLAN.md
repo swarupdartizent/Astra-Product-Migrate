@@ -198,6 +198,14 @@ R2 (20 stories) is I14 to I17. R3 and R4 stories (6) follow.
 | Shared-memory anonymisation is rule-based (values, numbers, identifiers and known names are removed); the person's sample check is the safeguard against what the rules miss | By design (ADR 0015) |
 | Releasing an ontology proposal links it to a newer pack version; a curator writes that version, which must pass a golden dataset test | By design (ADR 0015) |
 | The Blueprint Assistant is deterministic (questions and suggestions come from published pack metadata); it does not call a model | By design (ADR 0015) |
+| I17 screens are not built yet; the I17 stories are served by the API only | I17 screens |
+| Coexistence sync never writes to the source: changes that would go to the source are logged as Blocked; the reference target pack has no change feed or load endpoints, so the reference case shows sync as Blocked | By design (ADR 0017) / target pack update |
+| SIEM delivery is tested against a real loopback HTTP collector and a mocked Entra and Logs Ingestion exchange, not a live Splunk or Sentinel; if the streamer itself stops, nothing raises an alert (the lag shows on the stream) | First customer SIEM |
+| The Microsoft Project export has not been opened in Microsoft Project itself; it uses a simplified calendar, and unassigned or control tasks have no dates | First customer plan export |
+| The Lloyd's delegated authority pack stays a draft until a named compliance reviewer signs it off; it has no data residency control, and its composition is tested from disk only | Named reviewer |
+| Ontology-mediated mapping needs design bindings in the target pack; the reference target pack has none, so mapping there works as before. Concepts match by exact id, and the design overview does not list the target's bindings | Target pack update |
+| Customer-cloud deployment is validated (Bicep and Terraform validate, images build, a local rehearsal passes smoke and remote security tests) but not yet deployed to a real Azure or AWS subscription; the new CI job has not run yet | First customer deployment |
+| Deployment gaps: one OpenBao replica, with a scheduled job renewing its token; the API sets no security headers itself (the web proxy does); health is public and calls the identity provider on every probe; the API returns 500 when the identity provider is unreachable; the worker telemetry endpoint answers 422 before checking auth; no per-tenant compute isolation; WAF and custom domain are left to the customer; no TLS between services inside the AWS VPC; the CSP blocks Swagger | Hardening (ADR 0016) |
 | On this development machine the full web unit run needs `--maxWorkers=2`; with more workers some test files fail to start for lack of processes | Local machine |
 | OpenAPI does not yet describe the bearer scheme, problem+json errors, non-JSON export responses or status enums | I2 |
 | `/users` has no paging and no single-user endpoint | I12 (programme scale) |

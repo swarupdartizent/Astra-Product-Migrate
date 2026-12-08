@@ -133,6 +133,8 @@ def decide(s: Session, tc: psycopg.Connection[Any], principal: Any, t: Tenant, p
                 refused.append({"key": key, "reason": "No proposed target: change it to a target column or approve "
                                                       "it as not migrated."})
                 continue
+            if stream == "mapping" and "target" in changes and it.get("concept"):
+                changes["concept"] = register.relink(it["concept"], changes["target"])
             blocker = readiness({**it, **changes})
             if blocker:
                 refused.append({"key": key, "reason": blocker})
@@ -249,6 +251,8 @@ def on_review(s: Session, t: Tenant, r: ReviewItem) -> None:
                 status = "proposed"
         elif option.startswith("No target"):
             changes["target"] = None
+        if stream == "mapping" and "target" in changes and it.get("concept"):
+            changes["concept"] = register.relink(it["concept"], changes["target"])
         elif option.startswith(("Rebuild it", "Design a browser")):
             changes["target"] = {**(it.get("target") or {}), "retire": False}
             changes["flags"] = ["a person chose to design a replacement instead of retiring it"]

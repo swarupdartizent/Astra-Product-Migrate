@@ -1742,3 +1742,96 @@ class OntologyProposal(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decision_note: Mapped[str | None] = mapped_column(Text)
     released_in: Mapped[str | None] = mapped_column(String(110))
+
+
+# ------------------------------------------------------------------ integration (I17)
+
+class AuditStream(Base):
+    """A tenant's audit log streamed to its own security monitoring tool (E01.F3.S3). `cursor_seq` is the last
+    audit sequence number delivered; delivery is at least once, and every event carries its seq and hash."""
+
+    __tablename__ = "audit_streams"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_audit_stream_name"),
+                      CheckConstraint("kind in ('splunk', 'sentinel')", name="ck_audit_stream_kind"))
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(20))
+    endpoint: Mapped[str] = mapped_column(String(500))
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    secret_ref: Mapped[str] = mapped_column(String(300))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    cursor_seq: Mapped[int] = mapped_column(BigInteger, default=0)
+    delivered_total: Mapped[int] = mapped_column(BigInteger, default=0)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SecurityAlert(Base):
+    """An alert to a tenant's security lead: an audit stream that failed or fell behind. One unresolved alert per
+    source and kind; it is resolved when the source recovers."""
+
+    __tablename__ = "security_alerts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    source: Mapped[str] = mapped_column(String(40))
+    source_id: Mapped[uuid.UUID] = mapped_column()
+    kind: Mapped[str] = mapped_column(String(30))
+    message: Mapped[str] = mapped_column(Text)
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    acknowledged_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+SYNC_DIRECTIONS = ("source_to_target", "target_to_source", "both")
+SYNC_CONFLICT_RULES = ("source_wins", "target_wins", "newest_wins", "review")
+
+
+class CoexistenceSync(Base):
+    """Synchronisation of shared entities while both systems run (E15.F2.S1): the connections and how often."""
+
+    __tablename__ = "coexistence_sync"
+    __table_args__ = (CheckConstraint("interval_minutes between 5 and 1440", name="ck_sync_interval"),)
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"))
+    source_connection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_connections.id", ondelete="CASCADE"))
+    target_connection_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("target_connections.id", ondelete="SET NULL"))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    interval_minutes: Mapped[int] = mapped_column(Integer, default=15)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SyncRule(Base):
+    """How one shared entity is synchronised: the direction and the named conflict rule."""
+
+    __tablename__ = "sync_rules"
+    __table_args__ = (
+        CheckConstraint("direction in ('source_to_target', 'target_to_source', 'both')", name="ck_sync_direction"),
+        CheckConstraint("conflict_rule in ('source_wins', 'target_wins', 'newest_wins', 'review')",
+                        name="ck_sync_conflict_rule"),
+    )
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    entity: Mapped[str] = mapped_column(String(100), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="RESTRICT"))
+    direction: Mapped[str] = mapped_column(String(20))
+    conflict_rule: Mapped[str] = mapped_column(String(20))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

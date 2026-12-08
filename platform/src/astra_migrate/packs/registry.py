@@ -272,6 +272,22 @@ def _ontology_checks(session: Session, m: Manifest) -> list[Check]:
                     problems.append(f"{e.name}: {e.concept} has no relation(s) {', '.join(bad_rel)}")
             checks.append(Check("Entity bindings point to published ontology concepts and attributes", not problems,
                                 "OK" if not problems else "; ".join(problems[:8])))
+    if m.type == PackType.TARGET_ADAPTER:
+        from astra_migrate.adapters.contract import parse_target
+
+        design = parse_target(m.content).design
+        if design is not None and design.bindings:
+            concepts = _published_ontologies(session)
+            problems = []
+            for b in design.bindings:
+                if b.concept not in concepts:
+                    problems.append(f"{b.name} -> {b.concept} (no published domain pack defines it)")
+                    continue
+                bad = sorted(set(b.attributes) - _lineage_attrs(concepts, b.concept, "attributes"))
+                if bad:
+                    problems.append(f"{b.name}: {b.concept} has no attribute(s) {', '.join(bad)}")
+            checks.append(Check("Target bindings point to published ontology concepts and attributes", not problems,
+                                "OK" if not problems else "; ".join(problems[:8])))
     return checks
 
 

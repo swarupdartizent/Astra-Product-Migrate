@@ -1,0 +1,12 @@
+# Build context for infra/docker/web.Dockerfile (repository root). Only what the image needs is sent.
+*
+!apps/web/**
+apps/web/node_modules
+apps/web/dist
+apps/web/test-results
+apps/web/playwright-report
+apps/web/coverage
+apps/web/.env
+apps/web/.env.*
+apps/web/*.tsbuildinfo
+!infra/docker/web/**

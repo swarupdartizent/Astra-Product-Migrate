@@ -57,7 +57,7 @@
       ],
       "release": "R2",
       "spec": "NFR Deployment",
-      "status": "todo",
+      "status": "done",
       "increment": "I17"
     },
     {
@@ -164,7 +164,7 @@
       ],
       "release": "R2",
       "spec": "NFR Observability",
-      "status": "todo",
+      "status": "done",
       "increment": "I17"
     },
     {
@@ -756,7 +756,7 @@
       ],
       "release": "R2",
       "spec": "Compliance additions",
-      "status": "todo",
+      "status": "done",
       "increment": "I17"
     },
     {
@@ -972,7 +972,7 @@
       ],
       "release": "R2",
       "spec": "Migration patterns",
-      "status": "todo",
+      "status": "done",
       "increment": "I17"
     },
     {
@@ -1238,7 +1238,7 @@
       ],
       "release": "R2",
       "spec": "PL-06",
-      "status": "todo",
+      "status": "done",
       "increment": "I17"
     },
     {
@@ -1669,7 +1669,7 @@
       ],
       "release": "R2",
       "spec": "Coexistence",
-      "status": "todo",
+      "status": "done",
       "increment": "I17"
     },
     {

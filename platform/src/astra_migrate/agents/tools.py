@@ -385,7 +385,7 @@ CATALOGUE: dict[str, ToolSpec] = {t.name: t for t in [
              "Get the rules that apply to a concept: domain rules and recorded target product constraints.",
              Effect.READ_METADATA, ConceptIn, get_constraints),
     ToolSpec("get_vendor_binding",
-             "Get how source adapters bind a concept to product tables and columns.",
+             "Get how source and target adapters bind a concept to product tables and columns.",
              Effect.READ_METADATA, ConceptIn, get_vendor_binding),
     ToolSpec("get_review_item",
              "Read one review item on this project: its question, options, risk, confidence, compliance controls, "

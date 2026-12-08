@@ -26,8 +26,8 @@ import s from '../shared.module.css';
 import styles from './Design.module.css';
 import { FormBody } from './FormBody';
 import { IntegrationBody } from './IntegrationBody';
-import { METHOD_LABELS, pretty, str, strList } from './model';
-import { ConfidenceMeter, Pair } from './Parts';
+import { METHOD_LABELS, noConceptLinkFlag, pretty, str, strList } from './model';
+import { ConceptPath, ConfidenceMeter, Pair } from './Parts';
 import { SecurityBody } from './SecurityBody';
 
 /** The stream-specific part of an item's detail. */
@@ -143,6 +143,12 @@ function MappingBody({
           )
         }
       />
+      <section className={styles.section} aria-labelledby={`concept-${it.key}`}>
+        <h3 id={`concept-${it.key}`} className={styles.sectionTitle}>
+          Concept link
+        </h3>
+        <ConceptPath concept={it.concept} noLink={noConceptLinkFlag(it.flags)} />
+      </section>
       <section className={styles.section} aria-labelledby={`conf-${it.key}`}>
         <h3 id={`conf-${it.key}`} className={styles.sectionTitle}>
           Confidence
@@ -153,9 +159,10 @@ function MappingBody({
           label={`${src.table}.${src.column}`}
         />
         <p className={`${s.muted} ${s.xs}`}>
-          0.55 × name similarity + 0.25 × type compatibility + 0.20 × table match, +0.15 when an
-          earlier decision in this tenant chose the same target, −0.15 when one chose another, −0.10
-          when the runner-up is within 0.05. Each part is listed in the evidence.
+          0.55 × name similarity (1.00 when both columns are bound to the same concept attribute) +
+          0.25 × type compatibility + 0.20 × table match, +0.15 when an earlier decision in this
+          tenant chose the same target, −0.15 when one chose another, −0.10 when the runner-up is
+          within 0.05. Each part is listed in the evidence.
         </p>
       </section>
       <section className={styles.section} aria-labelledby={`prec-${it.key}`}>

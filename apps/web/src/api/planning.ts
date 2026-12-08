@@ -382,10 +382,16 @@ export function usePlanDiff(projectId: string, baselineId: string | null) {
   });
 }
 
+/** Jira or Azure DevOps CSV, or Microsoft Project XML (waves, dependencies and dates). */
+export type PlanExportFormat = 'jira' | 'ado' | 'msproject';
+
 export function useExportPlan(projectId: string) {
   return useMutation({
-    mutationFn: ({ format, target }: { format: 'jira' | 'ado'; target: string }) =>
-      apiDownload(withQuery(`${base(projectId)}/export`, { format, target }), `plan-${format}.csv`),
+    mutationFn: ({ format, target }: { format: PlanExportFormat; target: string }) =>
+      apiDownload(
+        withQuery(`${base(projectId)}/export`, { format, target }),
+        `plan-${format}.${format === 'msproject' ? 'xml' : 'csv'}`,
+      ),
   });
 }
 

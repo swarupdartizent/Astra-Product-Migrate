@@ -113,3 +113,56 @@ break for the same entity and measure is updated rather than repeated.
 
 `GET /projects/{id}/coexistence` is the dashboard: rules, schedule and open breaks.
 `POST /projects/{id}/coexistence-reconcile` runs it now.
+
+## Coexistence synchronisation (E15.F2.S1)
+
+While both systems run, shared entities (those in the plan's coexistence rules) can be kept in step.
+
+**Rules.** `PUT /projects/{id}/sync-rules/{entity} {direction, conflict_rule, enabled}` gives a shared entity its rule:
+
+- Direction: `source_to_target`, `target_to_source` or `both`.
+- Conflict rule (for `both`): `source_wins`, `target_wins`, `newest_wins` (the later change time wins; equal or
+  missing times go to a person), or `review` (a person decides).
+
+In a one-way direction, a record changed in both systems keeps the version from the side the direction names, and
+the log records what was overwritten.
+
+**Settings.** `PUT /projects/{id}/coexistence-sync {source_connection_id, target_connection_id, enabled,
+interval_minutes}` sets the connections. When `enabled` is true, the scheduler enqueues a sync every interval (5 to
+1,440 minutes). `POST /projects/{id}/coexistence-sync/run` runs it now; this needs the target load permission.
+
+**A sync run.** For each entity with an enabled rule:
+
+1. **Read the source.** Changes are read from the source through its adapter (read-only): rows whose change column
+   (`delta_column`) moved past the watermark, in change order, at most 5,000 per run. They are transformed by the
+   entity's approved transformation code on the conversion workbench, exactly as a load does. An entity with no
+   change column is Blocked.
+2. **Read the target.** Changes are read from the target through the change feed its adapter documents
+   (`load.changes`: path, since parameter, items field, changed-at field). Without a change feed, the target side is
+   Blocked.
+3. **Decide.** Each record's digest is compared with its digest when last synchronised. The first run starts from
+   what loads delivered, so records the target already holds are not sent again.
+   - The same digest means it is our own write coming back, so it is skipped.
+   - A record changed on one side flows the way the direction allows.
+   - A record changed differently on both sides is a conflict, settled by the rule. Under `review`, a review item
+     goes to the customer data owner with both versions. While it waits, the record is left alone. The chosen version
+     is applied on the next run, which the decision triggers.
+4. **Write.**
+   - Writes to the target go through the adapter's load endpoints.
+   - Writes to the source are Blocked: source connections are read-only by design, and no reverse transformation
+     exists.
+5. **Move the watermark.** A side's watermark moves only when nothing read from it failed to apply, so failed records
+   are read again.
+
+**Every sync action is logged** in the tenant database (`estate.sync_actions`) with what was decided, the rule, the
+outcome and the reason:
+
+- Actions: `to_target`, `to_source`, `in_sync`, `conflict`, `ignored`.
+- Outcomes: `applied`, `skipped`, `blocked`, `failed`, `sent_to_review`, `resolved`.
+
+Echoes are counted in the run's summary rather than logged one by one. Entity-level problems are logged against
+record `*`.
+
+`GET /projects/{id}/coexistence-sync` shows the settings and each shared entity's rule, readiness and outcome counts.
+Readiness says, per side, what is Blocked and why. `GET /projects/{id}/sync-actions?entity=&outcome=&before_id=` is
+the log, newest first.

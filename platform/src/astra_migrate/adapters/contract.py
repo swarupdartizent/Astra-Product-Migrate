@@ -327,6 +327,19 @@ class LoadEndpoint(_M):
         default=None, description="The target baseline table (schema.name) whose rows this endpoint loads (I10)")
 
 
+class ChangeFeed(_M):
+    """A documented read of a target table's records changed since a point in time (I17 coexistence sync). The
+    response is a JSON object whose `items` field lists records with the target table's column names."""
+
+    table: Annotated[str, Field(pattern=QUALIFIED)]
+    path: str = Field(pattern=r"^/[A-Za-z0-9_\-/.]*$")
+    since_param: Annotated[str, Field(pattern=IDENT)] = "since"
+    items_field: Annotated[str, Field(pattern=IDENT)] = "items"
+    changed_at_field: Annotated[str, Field(pattern=IDENT)] = Field(
+        description="The record field holding when it last changed (ISO 8601)")
+    page_size: int = Field(default=500, ge=1, le=5000)
+
+
 class Load(_M):
     """How data reaches the target. There is deliberately no database method (E05.F3.S2)."""
 
@@ -336,6 +349,9 @@ class Load(_M):
                                    description="Unset until the vendor documents it; loads are then Blocked")
     scopes: list[str] = Field(default_factory=list)
     endpoints: list[LoadEndpoint] = Field(default_factory=list)
+    changes: list[ChangeFeed] = Field(
+        default_factory=list, description="Change feeds for coexistence sync; without one, the target side of a "
+                                          "two-way sync is Blocked")
     rate_limit: RateLimit
     approved_tools: list[str] = Field(default_factory=list, description="Vendor-approved bulk tools, if any")
 
@@ -415,11 +431,34 @@ class PageBuilder(_M):
     confidence: Confidence
 
 
+class TargetBinding(_M):
+    """A target table bound to an ontology concept (E09.F2.S2). With the source adapter's entity bindings, design maps
+    a source column to a target column through the concept attribute both are bound to, whatever the products call
+    them. Concepts and attributes are checked against the published domain packs when the pack is tested."""
+
+    name: Annotated[str, Field(pattern=KEY)] = Field(description="The binding's name in the ontology store")
+    table: Annotated[str, Field(pattern=QUALIFIED)]
+    concept: Annotated[str, Field(pattern=CONCEPT)]
+    attributes: dict[Annotated[str, Field(pattern=KEY)], Annotated[str, Field(pattern=IDENT)]] = Field(
+        default_factory=dict, description="Concept attribute -> target column")
+    source: SourceRef
+    confidence: Confidence
+
+    @model_validator(mode="after")
+    def _one_attribute_per_column(self) -> TargetBinding:
+        cols = [c.lower() for c in self.attributes.values()]
+        if len(cols) != len(set(cols)):
+            raise ValueError(f"binding {self.name}: a target column is bound to one concept attribute only")
+        return self
+
+
 class TargetDesign(_M):
     """What design and build (I9) need to know about the target. Every part is optional: what is missing is reported
     as blocked, never guessed."""
 
     mechanisms: list[Mechanism] = Field(default_factory=list)
+    bindings: list[TargetBinding] = Field(
+        default_factory=list, description="Target tables bound to ontology concepts, for mapping through the ontology")
     report_access: Annotated[str, Field(pattern=KEY)] | None = Field(
         default=None, description="The mechanism reports and extracts are rebuilt on")
     retirements: list[Retirement] = Field(default_factory=list)
@@ -438,6 +477,12 @@ class TargetDesign(_M):
         kinds = [k for a in self.configuration_areas for k in a.source_kinds]
         if len(kinds) != len(set(kinds)):
             raise ValueError("a source configuration kind belongs to one configuration area only")
+        names = [b.name for b in self.bindings]
+        tables = [b.table.lower() for b in self.bindings]
+        if len(names) != len(set(names)):
+            raise ValueError("binding names must be unique")
+        if len(tables) != len(set(tables)):
+            raise ValueError("a target table is bound to one concept only")
         return self
 
 

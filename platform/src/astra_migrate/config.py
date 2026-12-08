@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     # "user:password@host:port/database" of the SQL Server conversion workbench (E10): converted code is
     # compiled and tested there inside transactions that are always rolled back. Unset = conversion Blocked.
     workbench_sqlserver: SecretStr | None = None
+    # Test stacks only: accept plain-HTTP audit stream endpoints on a loopback address. Never set in a deployment.
+    siem_allow_insecure_loopback: bool = False
 
     @property
     def issuers(self) -> list[str]:
